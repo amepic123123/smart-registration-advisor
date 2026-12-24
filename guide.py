@@ -13,6 +13,10 @@ _PAGE_RE = re.compile(r"^<!--\s*page\s*:\s*([0-9٠-٩۰-۹]+)\s*-->$")
 _CHAPTER_RE = re.compile(r"^##\s+(.+?)\s*$")
 _ARTICLE_RE = re.compile(r"^###\s+الماد[ةه]\s+([0-9٠-٩۰-۹]+)\s*(?:[:\-—]\s*(.+?))?\s*$")
 _TOKEN_RE = re.compile(r"[a-z][+-]|[0-9]+(?:\.[0-9]+)?|[a-z0-9]+|[\u0621-\u064a]+")
+_CLAUSE_SPLIT_RE = re.compile(r"(?<!\d)\.(?!\d)|[,،;؛!?؟:\n]+")
+_NEGATORS = frozenset({"غير", "not"})
+_HARD_BREAKS = frozenset({"هو", "هي", "هم", "هن", "و", "او", "اذا", "الا", "is", "are", "was", "were", "and", "or", "but", "if"})
+_SOFT_BREAKS = frozenset({"في", "من", "الي", "علي", "خلال", "عندما", "حيث", "هذا", "هذه", "in", "on", "for", "at", "with", "when", "where", "this", "that"})
 _GRADE_CONTEXT_RE = re.compile(r"\b(?:تقدير|علامه|علامات|اشاره|رمز|grade|grades|mark)\b")
 _NUMERIC_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
@@ -37,7 +41,7 @@ _STOP_WORDS = frozenset({
     "اقدر", "بقدر", "تقدر", "بتقدر", "يقدر", "بيقدر", "نقدر", "بنقدر",
     "استطيع", "يستطيع", "تستطيع", "يحق", "يجوز", "يجب", "ينفع", "بصير", "يصير",
     # English stop words
-    "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
+    "the", "a", "an", "am", "is", "are", "was", "were", "be", "been", "being",
     "have", "has", "had", "do", "does", "did", "will", "would", "should",
     "could", "can", "may", "might", "must", "to", "of", "in", "for", "on",
     "at", "by", "with", "from", "about", "as", "into", "like", "through",
@@ -89,6 +93,7 @@ _CANONICAL = {
     "اعلي": "اعلي", "اقصي": "اعلي",
     "ادني": "ادني",
     "مطروحه": "مطروحه", "مطروح": "مطروحه", "طرح": "مطروحه",
+    "متوفر": "مطروحه", "متوفره": "مطروحه", "متاح": "مطروحه", "متاحه": "مطروحه",
     "مكتمله": "مكتمله", "مكتمل": "مكتمله", "اكمال": "مكتمله",
     "خصوصيه": "خصوصيه", "سريه": "خصوصيه", "حجب": "خصوصيه", "حذف": "حذف",
     "اضافه": "اضافه", "فتره": "فتره", "فترات": "فتره", "مبكر": "مبكر",
@@ -128,7 +133,8 @@ _EN_TERMS = {
     "withdrawal": ("انسحاب",),
     "withdrawing": ("انسحاب",),
     "drop": ("انسحاب",),
-    "incomplete": ("مكتمله",),
+    "incomplete": ("!مكتمله",),
+    "complete": ("مكتمله",),
     "conflict": ("تعارض",),
     "conflicts": ("تعارض",),
     "clash": ("تعارض",),
@@ -346,18 +352,58 @@ def _extract_terms(
     norm = normalize(text)
     has_grade_ctx = include_grades or bool(_GRADE_CONTEXT_RE.search(norm))
     has_arabic = any("\u0621" <= c <= "\u064a" for c in norm)
-    tokens = _TOKEN_RE.findall(norm)
     terms: list[str] = []
-    for tok in tokens:
-        if tok in ("a", "i") and (has_grade_ctx or (has_arabic and tok == "i")):
-            terms.append(tok)
-            continue
-        if tok in _STOP_WORDS:
-            continue
-        for stemmed in _stem(tok, vocab=vocab, alias=alias):
-            if stemmed and stemmed not in _STOP_WORDS:
-                terms.append(stemmed)
+    for clause in _CLAUSE_SPLIT_RE.split(norm):
+        neg_remaining = 0
+        neg_emitted = 0
+        for tok in _TOKEN_RE.findall(clause):
+            if tok in _NEGATORS:
+                if tok == "غير":
+                    terms.append("غير")
+                neg_remaining = 4
+                neg_emitted = 0
+                continue
+            if neg_remaining > 0 and (
+                tok in _HARD_BREAKS
+                or (neg_emitted > 0 and (tok in _SOFT_BREAKS or (tok.startswith("و") and len(tok) >= 4)))
+            ):
+                neg_remaining = 0
+                neg_emitted = 0
+            if tok in ("a", "i") and (has_grade_ctx or (has_arabic and tok == "i")):
+                terms.append(f"!{tok}" if neg_remaining > 0 else tok)
+                if neg_remaining > 0:
+                    neg_remaining -= 1
+                    neg_emitted += 1
+                continue
+            if tok in _STOP_WORDS:
+                continue
+            for stemmed in _stem(tok, vocab=vocab, alias=alias):
+                if stemmed and stemmed not in _STOP_WORDS:
+                    if neg_remaining > 0 and not stemmed.startswith("!"):
+                        terms.append(f"!{stemmed}")
+                        neg_remaining -= 1
+                        neg_emitted += 1
+                    else:
+                        terms.append(stemmed)
     return terms
+
+
+def _query_slots(
+    text: str,
+    *,
+    vocab: set[str] | None = None,
+    alias: dict[str, str] | None = None,
+) -> list[tuple[str, str | None]]:
+    """Extract unique (plain, negated) query slots so negation boosts matches without hiding plain guide words."""
+    raw_terms = _extract_terms(text, vocab=vocab, alias=alias)
+    slots: dict[str, str | None] = {}
+    for term in raw_terms:
+        if term.startswith("!"):
+            plain = term[1:]
+            slots[plain] = term
+        elif term not in slots:
+            slots[term] = None
+    return list(slots.items())
 
 
 def _to_int(digits: str) -> int:
@@ -389,7 +435,7 @@ class Guide:
             self._body_terms[art.number] = b_terms
             self._article_term_set[art.number] = all_terms
             self._norm_text[art.number] = normalize(f"{art.title} {art.text}")
-            self._vocab.update(all_terms)
+            self._vocab.update(term.lstrip("!") for term in all_terms)
             for term in all_terms:
                 self._df[term] = self._df.get(term, 0) + 1
 
@@ -425,18 +471,22 @@ class Guide:
         cleaned = quote.strip()
         return any(line.strip() == cleaned for line in art.text.splitlines() if line.strip())
 
-    def _best_line(self, art: Article, query_terms: list[str], norm_query: str) -> str:
+    def _best_line(self, art: Article, slots: list[tuple[str, str | None]], norm_query: str) -> str:
         lines = [line for line in art.text.splitlines() if line.strip()]
         if not lines:
             return art.text
-        if not query_terms:
+        if not slots:
             return lines[0]
-        unique_q = list(dict.fromkeys(query_terms))
         best_line = lines[0]
         best_score = -1.0
         for line in lines:
             line_terms = set(_extract_terms(line, include_grades=True, vocab=self._vocab, alias=self._alias))
-            score = sum(self._idf.get(t, 1.0) for t in unique_q if t in line_terms)
+            score = 0.0
+            for plain, neg in slots:
+                if neg and neg in line_terms:
+                    score += 1.25 * self._idf.get(neg, 1.0)
+                elif plain in line_terms:
+                    score += self._idf.get(plain, 1.0)
             if norm_query and norm_query in normalize(line):
                 score += 2.0
             if score > best_score:
@@ -449,17 +499,16 @@ class Guide:
         art = self._by_number.get(article_number)
         if art is None:
             return None
-        q_terms = _extract_terms(query, vocab=self._vocab, alias=self._alias) if query else []
-        return self._best_line(art, q_terms, normalize(query).strip() if query else "")
+        slots = _query_slots(query, vocab=self._vocab, alias=self._alias) if query else []
+        return self._best_line(art, slots, normalize(query).strip() if query else "")
 
     def search(self, query: str, limit: int = 5) -> list[Match]:
         """Score articles by matching normalized terms and return top matches."""
         if not isinstance(query, str) or not query.strip() or limit <= 0:
             return []
         norm_query = normalize(query).strip()
-        q_terms = _extract_terms(query, vocab=self._vocab, alias=self._alias)
-        unique_q = list(dict.fromkeys(q_terms))
-        if not unique_q:
+        slots = _query_slots(query, vocab=self._vocab, alias=self._alias)
+        if not slots:
             return []
 
         results: list[Match] = []
@@ -469,44 +518,49 @@ class Guide:
             b_list = self._body_terms[art.number]
             all_set = self._article_term_set[art.number]
 
-            matched = [t for t in unique_q if t in all_set]
+            matched: list[tuple[str, bool]] = []
+            unmatched_words: list[str] = []
+            for plain, neg in slots:
+                if neg and neg in all_set:
+                    matched.append((neg, True))
+                elif plain in all_set:
+                    matched.append((plain, False))
+                elif not _NUMERIC_RE.fullmatch(plain):
+                    unmatched_words.append(plain)
             if not matched:
                 continue
 
             specific_matched = [
-                t for t in matched
-                if t not in _GENERIC_TERMS and self._df.get(t, 0) <= self._n * 0.5
+                t for t, _ in matched
+                if t.lstrip("!") not in _GENERIC_TERMS and self._df.get(t, 0) <= self._n * 0.5
             ]
-            unmatched_words = [
-                t for t in unique_q
-                if t not in all_set and not _NUMERIC_RE.fullmatch(t)
-            ]
-            coverage = len(matched) / len(unique_q)
+            coverage = len(matched) / len(slots)
 
             # Reject accidental single-word collisions on off-topic or adversarial queries.
-            if len(unique_q) >= 2 and not specific_matched and unmatched_words:
+            if len(slots) >= 2 and not specific_matched and unmatched_words:
                 continue
-            if len(unique_q) >= 3 and coverage < 0.45:
+            if len(slots) >= 3 and coverage < 0.45:
                 continue
             if len(specific_matched) == 1 and len(unmatched_words) >= 2:
                 continue
 
             score = 0.0
-            for t in matched:
+            for t, is_neg_match in matched:
                 idf = self._idf.get(t, 1.0)
+                boost = 2.0 if is_neg_match else 1.0
                 if t in t_set:
-                    score += 2.0 * idf
+                    score += 2.0 * idf * boost
                 if t in c_set:
-                    score += 0.6 * idf
+                    score += 0.6 * idf * boost
                 tf = b_list.count(t)
                 if tf:
-                    score += (1.0 + math.log(tf)) * idf
+                    score += (1.0 + math.log(tf)) * idf * boost
             if len(matched) > 1:
                 score *= 1.0 + 0.6 * coverage
             if len(norm_query) >= 3 and norm_query in self._norm_text[art.number]:
                 score += 2.0
 
-            quote = self._best_line(art, unique_q, norm_query)
+            quote = self._best_line(art, slots, norm_query)
             results.append(Match(article=art, quote=quote, score=round(score, 4)))
 
         results.sort(key=lambda m: (-m.score, m.article.number))
