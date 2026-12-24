@@ -57,6 +57,8 @@ def save_plan(db, student_id, dataset_id, plan, *, plan_id=None, confirmed=False
                              (data, confirmed, plan_id, student_id, dataset_id))
         if not changed.rowcount:
             raise ValueError("تعذّر تعديل الخطة. أعد تحميل الصفحة.")
+        if confirmed:  # schedules built on an older plan no longer wait for the advisor
+            db.execute("DELETE FROM reviews WHERE student_id=?", (student_id,))
         return plan_id
 
 

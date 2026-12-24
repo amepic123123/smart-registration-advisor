@@ -64,6 +64,9 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(load(6), [])
         self.assertEqual(load(3, hours_to_graduate=9), [])  # last term before graduation
         self.assertEqual(load(3, hours_to_graduate=12), ["R4"])
+        retake, one = {"A1": Course("A1", "إعادة", 3, 1)}, Section("A1", "1")
+        found = check([one], Standing({"A1": "D"}, completed_hours=129, hours_to_graduate=3), retake, [one])
+        self.assertEqual([v.rule for v in found], ["R4"])  # a retake adds no hours towards graduation
         self.assertEqual(load(5, gpa=1.99), ["R4"])  # probation follows from the GPA
         self.assertEqual(load(5, gpa=2.0), [])
         self.assertEqual(load(7, gpa=4.0), ["R4"])

@@ -50,6 +50,11 @@ def source(article, about=""):
     return found and {"number": found.number, "title": found.title, "page": found.page, "quote": _guide().quote_for(article, about)}
 
 
+@advice.app_template_filter()
+def days(n):
+    return {1: "يوم واحد", 2: "يومين"}.get(n, f"{n} أيام")
+
+
 def _named(text, catalog):
     """Rules speak in course numbers. Students know the names."""
     return re.sub(r"\w+", lambda m: f"«{catalog[m[0]].name}»" if m[0] in catalog else m[0], text)
@@ -242,7 +247,9 @@ def schedule():
     if not student:
         return _not_ready()
     if request.method == "GET":
-        return render_template("build.html", step="ask")
+        found = get_db().execute("SELECT s.id, s.data, r.status FROM schedules s LEFT JOIN reviews r ON r.schedule_id = s.id AND r.student_id = s.student_id "
+                                 "WHERE s.student_id = ? ORDER BY s.id DESC LIMIT 5", (g.user["id"],))
+        return render_template("build.html", step="ask", saved=[{**json.loads(s["data"]), "id": s["id"], "status": s["status"]} for s in found])
     text = request.form.get("text", "").strip()
     if not text or len(text) > MAX_TEXT:
         return render_template("build.html", step="ask", text=text[:MAX_TEXT], error=f"اكتب طلبك في {MAX_TEXT} حرف كحد أقصى.")
@@ -285,10 +292,10 @@ def save():
             abort(400)
         saved = db.execute("INSERT INTO schedules (student_id, plan_id, data) VALUES (?, ?, ?)",
                            (g.user["id"], g.plan_id, json.dumps(card, ensure_ascii=False)))
-        if card["hours"] > MAX_HOURS:
+        if card["hours"] > MAX_HOURS or request.form.get("share") == "1":
             db.execute(
-                "INSERT INTO reviews (student_id, schedule_id, hours, overload, status, note) VALUES (?, ?, ?, 1, 'pending', '')",
-                (g.user["id"], saved.lastrowid, card["hours"]),
+                "INSERT INTO reviews (student_id, schedule_id, hours, overload, status, note) VALUES (?, ?, ?, ?, 'pending', '')",
+                (g.user["id"], saved.lastrowid, card["hours"], int(card["hours"] > MAX_HOURS)),
             )
     return redirect(url_for("advice.saved", schedule_id=saved.lastrowid))
 

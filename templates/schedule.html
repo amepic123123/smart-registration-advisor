@@ -7,7 +7,7 @@
   <h1>جدولي المحفوظ</h1>
   {% if card.hours > max_hours %}
     {% if review and review.status == "approved" %}
-    <p data-rafeeq="happy">وافق المرشد الأكاديمي على هذا الجدول ({{ card.hours }} ساعة في {{ card.days }} أيام).</p>
+    <p data-rafeeq="happy">وافق المرشد الأكاديمي على هذا الجدول ({{ card.hours }} ساعة في {{ card.days | days }}).</p>
     {% elif review and review.status == "rejected" %}
     <p role="alert">رفض المرشد الأكاديمي زيادة العبء لهذا الجدول ({{ card.hours }} ساعة).</p>
     {% elif review %}
@@ -16,15 +16,13 @@
     <p role="alert">هذا الجدول يزيد عن {{ max_hours }} ساعة ({{ card.hours }} ساعة) ويتطلب موافقة المرشد الأكاديمي قبل التثبيت.</p>
     {% endif %}
   {% else %}
-    <p data-rafeeq="happy">حفظنا جدولك: {{ card.hours }} ساعة في {{ card.days }} أيام.</p>
+    <p data-rafeeq="happy">حفظنا جدولك: {{ card.hours }} ساعة في {{ card.days | days }}.</p>
   {% endif %}
   <p>هذا اقتراح وليس تسجيلًا. ثبّت المواد في نظام الجامعة قبل انتهاء فترة التسجيل.</p>
+  <div class="duo"><div>
   {{ week(card.lectures) }}
   {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
-  {{ course_table(card) }}
-</section>
-
-<section class="part">
+  </div><div>
   <h2>مراجعة المرشد الأكاديمي من اتحاد الطلبة</h2>
   {% if card.hours > max_hours %}
   <div class="why">{{ reason("تلزم موافقة المرشد الأكاديمي لأن العبء الدراسي يزيد عن 18 ساعة معتمدة.", 18) }}</div>
@@ -40,7 +38,7 @@
   {% if review.note %}<p>ملاحظة المرشد: {{ review.note }}</p>{% endif %}
   <form method="post" action="{{ url_for('advisor.unshare', schedule_id=schedule_id) }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <button class="button">إلغاء مشاركة الجدول مع المرشد</button>
+    <button class="button quiet">إلغاء مشاركة الجدول مع المرشد</button>
   </form>
   {% else %}
   <p>عند المشاركة يرى المرشد هذا الجدول فقط، دون اسمك أو رقمك الجامعي أو خطتك أو علاماتك.</p>
@@ -49,6 +47,10 @@
     <button class="button">{{ "مشاركة الجدول مع المرشد لطلب الموافقة" if card.hours > max_hours else "مشاركة الجدول مع المرشد للمراجعة (اختياري)" }}</button>
   </form>
   {% endif %}
+  </div></div>
+  <h2>المواد والشعب</h2>
+  {{ course_table(card) }}
+  <p><a href="{{ url_for('advice.schedule') }}">ابنِ جدولًا آخر</a></p>
   <p><a href="{{ url_for('advice.what_if') }}">ماذا لو رسبت في مادة أو أجّلتها؟</a></p>
 </section>
 {% endblock %}

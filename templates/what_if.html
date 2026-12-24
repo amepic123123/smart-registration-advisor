@@ -2,6 +2,7 @@
 {% from "_parts.html" import reason %}
 {% block title %}ماذا لو؟{% endblock %}
 {% block content %}
+{% if course %}<div class="duo narrow-first">{% endif %}
 <form class="panel" method="post" action="{{ url_for('advice.what_if') }}">
   <h1>ماذا لو؟</h1>
   <p>اختر مادة لترى ما الذي يتغير في خطتك إذا رسبت فيها أو أجّلتها. هذه تجربة فقط، ولا نغيّر خطتك.</p>
@@ -17,6 +18,7 @@
   <button class="button">أرني ما يتغير</button>
 </form>
 {% if course %}
+<div>
 <section class="part">
   <h2>{{ "إذا رسبت في" if case == "fail" else "إذا أجّلت" }} «{{ course.name }}»</h2>
   {% if case == "fail" %}
@@ -49,5 +51,6 @@
   </form>
   {% endif %}
 </section>
+</div></div>
 {% endif %}
 {% endblock %}
