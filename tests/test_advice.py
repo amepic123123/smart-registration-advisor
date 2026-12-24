@@ -6,6 +6,7 @@ from dataclasses import replace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+from advice import _with_it_majors
 from ai_client import AIUnavailable, NotSent
 from app import create_app, get_db
 from models import Course, Meeting, PlanRow, Section, Wish, Request
@@ -151,6 +152,19 @@ class AdviceTests(unittest.TestCase):
                 self.plan(plan=PDFPlan((taken, PlanRow("TST5", "مادة تجريبية 5", 3, None)) if lists_all else (taken,), 3.0, 3, lists_all=lists_all))
             self.assertEqual("TST5" in self.client.get("/courses").text, lists_all)
             self.assertEqual("TST5" in self.client.get("/what-if").text, lists_all)
+
+    def test_other_it_majors_need_no_special_upload(self):
+        code = "2010031498"  # software engineering's field training, not in the uploaded catalog
+        offered = SECTIONS + (Section(code, "1", (Meeting("thursday", 800, 860),), name="التدريب الميداني", hours=3),)
+        listed = PDFPlan((PlanRow("TST8", "مادة منجزة", 3, "B"), PlanRow(code, "التدريب الميداني", 3, None)), 3.0, 3, lists_all=True)
+        self.plan(offered, plan=listed)
+        page = self.client.get("/courses").text
+        self.assertIn("90 ساعة", page)
+        self.assertNotIn('id="unlisted"', page)
+        self.plan(offered)  # a plan that does not list it never sees it
+        self.assertNotIn(code, self.client.get("/courses").text)
+        merged = _with_it_majors({code: replace(COURSES["TST8"], code=code, name="من الإدارة")}, {code})
+        self.assertEqual((merged[code].name, merged[code].max_others), ("من الإدارة", 1))  # the upload wins
 
     def test_what_if_keeps_the_scale_of_the_plan(self):
         self.plan(plan=PDFPlan((PlanRow("TST8", "مادة منجزة", 3, "A"),), 3.75, 3))

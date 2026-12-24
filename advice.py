@@ -3,6 +3,7 @@ import json
 import re
 from dataclasses import replace
 from functools import lru_cache
+from pathlib import Path
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
@@ -12,6 +13,7 @@ from auth import student_required, student_row
 from eligibility import Reason, decide
 from gpa import GRADUATION_HOURS, scale_for, standing
 from guide import load_guide
+from importer import load_catalog
 from models import DAYS, WISH_TYPES, Course, PlanRow, request_from_json
 from request_parser import parse_plain
 from rules import can_repeat, finished_group, on_probation, outside_major, passed
@@ -26,6 +28,19 @@ MAX_TEXT, MAX_WISHES = 1000, 16
 @lru_cache(1)
 def _guide():
     return load_guide()
+
+
+@lru_cache(1)
+def _it_majors():
+    return load_catalog(Path(__file__).parent / "data" / "catalog_it_majors.csv")
+
+
+def _with_it_majors(catalog, listed):
+    """The uploaded catalog, plus the other IT majors' courses that this student's plan lists. The upload always wins."""
+    ours = _it_majors()
+    catalog = {**{code: c for code, c in ours.items() if c.plan_only}, **catalog}
+    return {code: replace(c, max_others=ours[code].max_others) if c.max_others is None and code in ours else c
+            for code, c in catalog.items() if not c.plan_only or code in listed}
 
 
 @advice.app_template_global()
@@ -51,8 +66,7 @@ def _student():
     g.basis = f"{g.plan_id}-{dataset}"  # what the page was built from, checked again before saving
     listed = frozenset(r.code for r in plan.rows)
     major = listed if plan.lists_all else None
-    if major is None:  # we cannot tell the major, so other majors' courses stay out
-        catalog = {code: c for code, c in catalog.items() if not c.plan_only or code in listed}
+    catalog = _with_it_majors(catalog, listed)
     g.points = scale_for(plan, plan.rows, catalog)
     status = replace(standing(plan.rows, catalog, GRADUATION_HOURS, g.points), groups=plan.groups, major=major)
     g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
