@@ -51,6 +51,14 @@
   {% elif cards %}<p data-rafeeq="happy">{{ "وجدنا جدولًا واحدًا يناسب طلبك." if cards | length == 1 else "وجدنا جدولين يناسبان طلبك." if cards | length == 2 else "وجدنا 3 جداول تناسب طلبك." }}</p>
   {% else %}<h2>لم نجد جدولًا يحقق طلبك</h2><p role="alert">غيّر شرطًا في الأعلى، أو اجعله تفضيلًا، ثم حدّث الجداول.</p>{% endif %}
   {% for r in result.reasons %}<div class="why">{{ reason(r.text, r.article) }}</div>{% endfor %}
+  {% if can_overload and not overload_mode %}
+  <form method="post" action="{{ url_for('advice.results') }}">
+    {{ carry(wanted) }}
+    <input type="hidden" name="overload" value="1">
+    <button class="button">اقترح جدولًا بـ {{ wanted.hours }} ساعة لطلب موافقة المرشد</button>
+  </form>
+  {% endif %}
+  {% if overload_mode %}<p role="alert">هذا الجدول يزيد عن 18 ساعة ويتطلب موافقة المرشد الأكاديمي من اتحاد الطلبة (المادة 4 والمادة 18). بحفظه تشاركه مع المرشد دون اسمك أو رقمك الجامعي.</p>{% endif %}
   {% if g.unlisted | length > g.sure | length and (fewer or not cards) %}<p><a class="button" href="{{ url_for('advice.courses') }}#unlisted">أكّد متطلبات مواد خطتك</a></p>{% endif %}
   {% if fewer %}<p role="alert">البديل {{ cards[0].hours }} ساعة. لن نحفظه إلا إذا وافقت على تغيير طلبك.</p>{% endif %}
 </section>
@@ -62,7 +70,7 @@
   {{ course_table(card) }}
   <details><summary>لماذا هذا الجدول مسموح؟</summary>
     <div class="why">{{ reason("لا يوجد أي تعارض بين المواعيد، ولا بدقيقة واحدة.", 9) }}</div>
-    <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
+    <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("زيادة العبء فوق 18 ساعة وحتى 21 ساعة تتطلب موافقة المرشد الأكاديمي ومعدل 3.0 فأعلى.", 4) if card.hours > 18 else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
     <div class="why">{{ reason("كل متطلب سابق نجحت فيه، أو كُتب تحت الجدول أنه بشرط النجاح أو بتأكيدك.", 6) }}</div>
     <div class="why">{{ reason("كل مادة مطروحة في الجدول الدراسي لهذا الفصل.", 8) }}</div>
     <div class="why">{{ reason("عدد المواد التي درجة صعوبتها 4 أو أكثر ضمن المسموح.", 11) }}</div>
@@ -72,7 +80,8 @@
     <input type="hidden" name="key" value="{{ card.key }}">
     <input type="hidden" name="basis" value="{{ g.basis }}">
     <input type="hidden" name="agreed" value="{{ card.hours }}">
-    <button class="button">{{ "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
+    {% if overload_mode %}<input type="hidden" name="overload" value="1">{% endif %}
+    <button class="button">{{ "احفظ الجدول وشاركه مع المرشد لطلب الموافقة" if card.hours > 18 else "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
   </form>
 </section>
 {% endfor %}

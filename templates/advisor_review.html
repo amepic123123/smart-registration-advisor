@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_week.html" import week %}
+{% from "_parts.html" import course_table, reason %}
+{% block title %}طلب مراجعة #{{ review.id }} | المرشد الأكاديمي{% endblock %}
+{% block content %}
+<section class="part">
+  <h1>طلب مراجعة #{{ review.id }}</h1>
+  {% if review.status == "approved" %}
+  <p data-rafeeq="happy">تمت الموافقة على هذا الجدول ({{ review.hours }} ساعة في {{ card.days }} أيام).</p>
+  {% elif review.status == "rejected" %}
+  <p role="alert">تم رفض هذا الجدول ({{ review.hours }} ساعة في {{ card.days }} أيام).</p>
+  {% else %}
+  <p>جدول مشارَك للمراجعة: {{ review.hours }} ساعة في {{ card.days }} أيام.</p>
+  {% endif %}
+
+  {% if review.overload %}
+  <div class="why">{{ reason("هذا الطلب لزيادة العبء الدراسي عن 18 ساعة معتمدة وتلزم موافقة المرشد الأكاديمي.", 18) }}</div>
+  {% else %}
+  <div class="why">{{ reason("هذا الطلب لمراجعة اختيارية ضمن الحد المسموح (18 ساعة معتمدة أو أقل).", 18) }}</div>
+  {% endif %}
+
+  {{ week(card.lectures) }}
+  {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  {{ course_table(card) }}
+</section>
+
+<form class="panel" method="post" action="{{ url_for('advisor.decide', review_id=review.id) }}">
+  <h2>قرار المرشد الأكاديمي</h2>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>ملاحظة للطالب (اختياري)
+    <textarea name="note" rows="3" maxlength="{{ max_note }}" dir="auto">{{ review.note }}</textarea>
+  </label>
+  <button class="button" name="decision" value="approved">الموافقة على الجدول</button>
+  <button class="button" name="decision" value="rejected">رفض الجدول</button>
+  <p><a href="{{ url_for('advisor.inbox') }}">العودة إلى قائمة الطلبات</a></p>
+</form>
+{% endblock %}

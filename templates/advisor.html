@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}مراجعة الجداول | المرشد الأكاديمي{% endblock %}
+{% block content %}
+<section class="part">
+  <h1>طلبات مراجعة الجداول</h1>
+  <p>لا تظهر هنا إلا الجداول التي اختار أصحابها مشاركتها للمراجعة، دون أسماء أو أرقام جامعية أو خطط دراسية (المادة 18).</p>
+  {% if reviews %}
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">الطلب</th>
+        <th scope="col">الساعات</th>
+        <th scope="col">النوع</th>
+        <th scope="col">الحالة</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in reviews %}
+      <tr>
+        <th scope="row"><a href="{{ url_for('advisor.detail', review_id=r.id) }}">طلب مراجعة #{{ r.id }}</a></th>
+        <td>{{ r.hours }} ساعة</td>
+        <td>{{ "زيادة عبء (تلزم موافقة)" if r.overload else "مراجعة اختيارية" }}</td>
+        <td>{{ "بانتظار المراجعة" if r.status == "pending" else "موافق عليه" if r.status == "approved" else "مرفوض" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>لا توجد جداول مشاركة للمراجعة حاليًا.</p>
+  {% endif %}
+</section>
+{% endblock %}
