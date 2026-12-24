@@ -389,8 +389,8 @@ def evaluate_condition(
             verdict = "slightly_late"
             verdict_title = "متأخر قليلًا عن الخطة الإرشادية"
             verdict_detail = (
-                f"بقيت عليك {len(overdue)} {'مادة' if len(overdue) == 1 else 'مادتان'} "
-                f"({overdue_hours} ساعات) من السنة السابقة؛ سجّلها في الفصل القادم لتلحق بالخطة."
+                f"بقيت عليك {'مادة واحدة' if len(overdue) == 1 else 'مادتان'} من السنة السابقة. "
+                "سجّلها في أقرب فصل لتلحق بالخطة."
             )
         else:
             verdict = "late"
