@@ -91,6 +91,8 @@ class PDFTests(unittest.TestCase):
         first = linked("1234567890", "9876543210")
         reverse = linked("9876543210", "1234567890")
         self.assertEqual(self.read(first, reverse).rows, (PlanRow("1234567890", "رسم", 3, "C+"),))
+        alone = line(60, (296, "1234567890"), (132, "٣"), (120, "ج+"), (250, "رسم"), (172, "م.ك"), (53, "2024"))
+        self.assertEqual(self.read(alone).rows, (PlanRow("1234567890", "رسم", 3, "C+"),))  # no number under it: no question
 
     def test_report_uncertain_marks_and_exemptions(self):
         def entry(y, code, mark, hours="٣"):
