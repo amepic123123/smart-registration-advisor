@@ -23,8 +23,8 @@ def can_repeat(grade):
     return not passed(grade) or _rank(grade) < _rank("C")
 
 
-def overlaps(a, b):
-    return any(x.day == y.day and x.start < y.end and y.start < x.end for x in a.meetings for y in b.meetings)
+def meetings_clash(x, y):
+    return x.day == y.day and x.start < y.end and y.start < x.end
 
 
 def prerequisites(sections, standing, catalog, **_):
@@ -44,15 +44,16 @@ def corequisites(sections, standing, catalog, **_):
 
 
 def conflicts(sections, **_):
-    for a, b in combinations(sections, 2):
-        if a.course_code != b.course_code and overlaps(a, b):
-            yield Violation("R3", 9, (a.course_code, b.course_code), f"تعارض في الوقت بين {a.course_code} و{b.course_code}")
+    lectures = [(s.course_code, m) for s in sections for m in s.meetings]
+    pairs = dict.fromkeys((a, b) for (a, x), (b, y) in combinations(lectures, 2) if meetings_clash(x, y))
+    for a, b in pairs:
+        yield Violation("R3", 9, (a, b), f"تعارض في الوقت بين {a} و{b}")
 
 
 def hour_limit(standing, advisor_approved=False):
     if standing.on_probation:
         return PROBATION_HOURS
-    if advisor_approved and standing.gpa is not None and standing.gpa >= OVERLOAD_GPA:
+    if advisor_approved is True and standing.gpa is not None and standing.gpa >= OVERLOAD_GPA:
         return OVERLOAD_HOURS
     return MAX_HOURS
 
@@ -98,7 +99,7 @@ RULES = (prerequisites, corequisites, conflicts, credit_hours, seats, repeats, o
 
 def check(sections, standing, catalog, timetable, advisor_approved=False):
     """Return every broken rule, or an empty list when the schedule is allowed."""
-    real = set(timetable)
+    sections, real = tuple(sections), set(timetable)
     # R6 first: a section that is not in the timetable, or not in the catalog, is not checked further.
     broken = [Violation("R6", 8, (s.course_code,), f"الشعبة {s.number} من {s.course_code} غير مطروحة هذا الفصل")
               for s in sections if s not in real or s.course_code not in catalog]

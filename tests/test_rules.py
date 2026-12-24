@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from models import Course, Meeting, Section, Standing
-from rules import can_repeat, check, overlaps, passed
+from rules import can_repeat, check, passed
 
 
 def section(code, start=None, day="sunday", **extra):
@@ -39,8 +39,11 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules(OK[:3] + [section("C4", 480 + 60 * 4 - 1)]), ["R3"])  # one minute
         self.assertEqual(self.rules(OK[:3] + [section("C4", 540, "monday")]), [])
         self.assertEqual(self.rules(OK[:3] + [section("C4")]), [])  # no time never clashes
-        inside = Section("C5", "1", (Meeting("sunday", 550, 560),))
-        self.assertTrue(overlaps(OK[0], inside) and overlaps(inside, OK[0]))
+        inside = Section("C4", "1", (Meeting("sunday", 550, 560),))
+        self.assertEqual(self.rules(OK[:3] + [inside]), ["R3"])
+        self.assertEqual(self.rules([inside] + OK[:3]), ["R3"])
+        self.assertEqual(self.rules(OK[:3] + [Section("C4", "1", (Meeting("monday", 540, 600), Meeting("monday", 539, 541)))]), ["R3"])
+        self.assertEqual(self.rules(OK + [replace(OK[0], number="2")]), ["R3", "R8"])
 
     def test_r4_hours(self):
         def load(count, **standing):
@@ -52,6 +55,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(load(7, gpa=3.0, approved=True), [])
         self.assertEqual(load(7, gpa=2.99, approved=True), ["R4"])
         self.assertEqual(load(7, approved=True), ["R4"])  # unknown GPA
+        self.assertEqual(load(7, gpa=3.0, approved="false"), ["R4"])
         self.assertEqual(load(8, gpa=4.0, approved=True), ["R4"])  # 24 hours is always refused
         self.assertEqual(load(4, on_probation=True), [])
         self.assertEqual(load(5, on_probation=True, gpa=3.5, approved=True), ["R4"])
@@ -83,6 +87,15 @@ class RulesTest(unittest.TestCase):
         bad = [section("C1", 480), section("C2", 500, seats=0), replace(section("C1"), number="2")]
         found = self.rules(bad, Standing({"C2": "A"}), timetable=bad[:2], C1={"prerequisites": ("C7",), "corequisites": ("C6",)})
         self.assertEqual(set(found), {"R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"})
+
+    def test_articles_match_the_brief(self):
+        articles = {"R1": {6}, "R2": {7}, "R3": {9}, "R4": {3, 4, 5}, "R5": {10}, "R6": {8}, "R7": {12}, "R8": {10}, "R9": {11}}
+        bad = [section(f"C{n}", 480, seats=0) for n in range(1, 8)] + [section("C1")]
+        catalog = {c: replace(v, difficulty=5, prerequisites=("X",), corequisites=("Y",)) for c, v in CATALOG.items()}
+        found = check(iter(bad), Standing({"C1": "A"}), catalog, bad[1:])
+        self.assertEqual({v.rule for v in found}, set(articles))
+        for v in found:
+            self.assertIn(v.article, articles[v.rule])
 
     def test_unknown_grade_is_not_guessed(self):
         with self.assertRaises(ValueError):
