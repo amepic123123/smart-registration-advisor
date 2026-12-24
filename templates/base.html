@@ -27,7 +27,8 @@
     </div>
     {% if g.user %}
     <nav class="wrap pages" aria-label="صفحاتي">
-      {% for page, label in ([("admin.upload", "رفع البيانات"), ("admin.courses", "المواد")] if g.user.role == 'admin' else [("plans.upload", "خطتي"), ("advice.courses", "المتاح لي"), ("advice.schedule", "جدولي"), ("guide.ask", "اسأل الدليل")]) %}
+      {% set links = [("admin.upload", "رفع البيانات"), ("admin.courses", "المواد"), ("admin.advisors", "المرشدون")] if g.user.role == 'admin' else [("advisor.inbox", "مراجعة الجداول")] if g.user.role == 'advisor' else [("plans.upload", "خطتي"), ("advice.courses", "المتاح لي"), ("advice.schedule", "جدولي"), ("guide.ask", "اسأل الدليل")] %}
+      {% for page, label in links %}
       <a href="{{ url_for(page) }}"{% if request.path.startswith(url_for(page)) %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>

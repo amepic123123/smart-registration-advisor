@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}المرشدون الأكاديميون | الإدارة{% endblock %}
+{% block content %}
+<form class="panel" method="post" action="{{ url_for('admin.advisors') }}">
+  <h1>إضافة مرشد أكاديمي</h1>
+  <p>ينشئ المسؤول حسابات مرشدي اتحاد الطلبة لمراجعة الجداول التي يشاركها الطلبة باختيارهم (المادة 18).</p>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if created %}<p data-rafeeq="happy">تم إنشاء حساب المرشد الأكاديمي «{{ created }}».</p>{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>اسم المستخدم
+    <input name="username" autocomplete="off" dir="auto" required>
+  </label>
+  <label>كلمة المرور
+    <input type="password" name="password" autocomplete="new-password" required>
+  </label>
+  <button class="button">إضافة المرشد</button>
+</form>
+
+<section class="part">
+  <h2>المرشدون الحاليون ({{ advisors | length }})</h2>
+  {% if advisors %}
+  <table>
+    <thead><tr><th scope="col">اسم المستخدم</th></tr></thead>
+    <tbody>
+      {% for username in advisors %}
+      <tr><th scope="row" dir="auto">{{ username }}</th></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>لا يوجد مرشدون أكاديميون بعد.</p>
+  {% endif %}
+</section>
+{% endblock %}

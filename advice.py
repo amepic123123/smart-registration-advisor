@@ -16,7 +16,7 @@ from guide import load_guide
 from importer import load_catalog
 from models import DAYS, WISH_TYPES, Course, PlanRow, online_days, request_from_json
 from request_parser import parse_plain
-from rules import can_repeat, finished_group, on_probation, outside_major, passed
+from rules import MAX_HOURS, OVERLOAD_GPA, OVERLOAD_HOURS, can_repeat, finished_group, on_probation, outside_major, passed
 from solver import build, describe, find_courses, section_times
 from store import current_dataset, load_plan
 from what_if import delays
@@ -210,10 +210,20 @@ def _card(schedule, catalog):
             "key": "|".join(f"{s.course_code}:{s.number}" for s in schedule.sections)}
 
 
-def _results(wanted, student):
+def _can_overload(wanted, status):
+    return (
+        wanted.hours is not None
+        and MAX_HOURS < wanted.hours <= OVERLOAD_HOURS
+        and not on_probation(status)
+        and status.gpa is not None
+        and status.gpa >= OVERLOAD_GPA
+    )
+
+
+def _results(wanted, student, advisor_approved=False):
     catalog, timetable, status = student
     allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
-    result = build(wanted, status, catalog, timetable, allowed)
+    result = build(wanted, status, catalog, timetable, allowed, advisor_approved=advisor_approved)
     waiting = [c.name for code, c in g.unlisted.items() if code not in g.sure]
     if waiting and (not result.schedules or result.schedules[0].hours < (wanted.hours or 0)):
         result = replace(result, reasons=(*result.reasons, Reason(
@@ -247,15 +257,19 @@ def results():
     if not student:
         return _not_ready()
     wanted = _form_request()
-    result, cards = _results(wanted, student)
+    can_overload = _can_overload(wanted, student[2])
+    overload_mode = bool(can_overload and request.form.get("overload") == "1")
+    result, cards = _results(wanted, student, advisor_approved=overload_mode)
     return render_template("build.html", step="results", wanted=wanted, rows=_wish_rows(wanted, student[0]), result=result, cards=cards,
-                           fewer=bool(cards and wanted.hours and cards[0]["hours"] != wanted.hours), probation=on_probation(student[2]))
+                           fewer=bool(cards and wanted.hours and cards[0]["hours"] != wanted.hours), probation=on_probation(student[2]),
+                           can_overload=can_overload, overload_mode=overload_mode)
 
 
 @advice.post("/schedules")
 @student_required
 def save():
     wanted, db = _form_request(), get_db()
+    want_overload = request.form.get("overload") == "1"
     with db:
         db.execute("BEGIN IMMEDIATE")  # the plan and the timetable cannot change until the schedule is saved
         student = _student()
@@ -263,16 +277,28 @@ def save():
             return _not_ready()
         if request.form.get("basis") != g.basis:
             return render_template("build.html", step="ask", error="تغيّرت خطتك أو جدول الفصل بعد عرض الجداول. اكتب طلبك من جديد لنبنيها على آخر نسخة."), 409
+        if want_overload and not _can_overload(wanted, student[2]):
+            abort(400)
         # Built again here, so only a schedule that passed every rule can be saved.
-        card = next((c for c in _results(wanted, student)[1] if c["key"] == request.form.get("key")), None)
+        card = next((c for c in _results(wanted, student, advisor_approved=want_overload)[1] if c["key"] == request.form.get("key")), None)
         if card is None or request.form.get("agreed") != str(card["hours"]):
             abort(400)
         saved = db.execute("INSERT INTO schedules (student_id, plan_id, data) VALUES (?, ?, ?)",
                            (g.user["id"], g.plan_id, json.dumps(card, ensure_ascii=False)))
+        if card["hours"] > MAX_HOURS:
+            db.execute(
+                "INSERT INTO reviews (student_id, schedule_id, hours, overload, status, note) VALUES (?, ?, ?, 1, 'pending', '')",
+                (g.user["id"], saved.lastrowid, card["hours"]),
+            )
     return redirect(url_for("advice.saved", schedule_id=saved.lastrowid))
 
 
 @advice.get("/schedules/<int:schedule_id>")
 @student_required
 def saved(schedule_id):
-    return render_template("schedule.html", card=json.loads(student_row("schedules", schedule_id)["data"]))
+    row = student_row("schedules", schedule_id)
+    review = get_db().execute(
+        "SELECT id, hours, overload, status, note FROM reviews WHERE student_id = ? AND schedule_id = ?",
+        (g.user["id"], schedule_id),
+    ).fetchone()
+    return render_template("schedule.html", schedule_id=schedule_id, card=json.loads(row["data"]), review=review, max_hours=MAX_HOURS)
