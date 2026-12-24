@@ -69,5 +69,6 @@ def courses():
     for s in timetable:
         sections.setdefault(s.course_code, []).append(
             {"number": s.number, "times": section_times(s), "room": s.room, "seats": s.seats})
+    extra = {s.course_code: s for s in reversed(timetable) if s.course_code not in catalog}
     return render_template("admin_courses.html", catalog=catalog, sections=sections,
-                           unknown=[code for code in sections if code not in catalog])
+                           extra=sorted(extra.values(), key=lambda s: s.course_code))

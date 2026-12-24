@@ -64,7 +64,7 @@ def courses():
         return _not_ready()
     catalog, timetable, status = student
     open_now, finished, blocked = [], [], []
-    for d in decide(status, catalog, timetable).values():
+    for d in decide(status, catalog, timetable, timetable_names={s.course_code: s.name for s in timetable if s.name}).values():
         d = replace(d, reasons=tuple(replace(r, text=_named(r.text, catalog)) for r in d.reasons))
         grade = status.grades.get(d.course.code)
         (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)

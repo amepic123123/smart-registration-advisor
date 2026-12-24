@@ -37,11 +37,12 @@ def current_dataset(db, dataset_id=None):
     if row is None:
         return None
     key, courses, sections = row
+    sections = [{"name": "", "hours": None, **s} for s in json.loads(sections)]  # older uploads lack both
     courses = _decode(tuple[Course, ...], json.loads(courses))
     catalog = {c.code: c for c in courses}
     if len(catalog) != len(courses):
         raise ValueError("رقم مادة مكرر.")
-    return key, catalog, _decode(tuple[Section, ...], json.loads(sections))
+    return key, catalog, _decode(tuple[Section, ...], sections)
 
 
 def save_plan(db, student_id, dataset_id, plan, *, plan_id=None, confirmed=False):

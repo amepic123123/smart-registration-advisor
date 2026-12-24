@@ -308,6 +308,9 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
                 notes.append(f"{course.name}: إعادة لتحسين تقديرك {standing.grades[s.course_code]}، ولا تضيف ساعات جديدة.")
             if not s.meetings:
                 notes.append(f"{course.name}: موعدها غير محدد في الجدول الدراسي.")
+        unrated = [catalog[s.course_code].name for s in sections if catalog[s.course_code].difficulty is None]
+        if unrated:
+            notes.append(f"الدليل لا يحدد صعوبة {'، '.join(unrated)}، فلم نحسبها ضمن المواد الصعبة.")
         schedules.append(Schedule(sections, sum(catalog[s.course_code].hours for s in sections), tuple(notes)))
     return Result(tuple(schedules), tuple(reasons))
 

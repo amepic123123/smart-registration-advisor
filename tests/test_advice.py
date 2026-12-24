@@ -109,6 +109,10 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("«أساس تجريبي»", rest)  # the name, not only the number
         self.assertIn("لا يجوز للطالب إعادة تسجيل مادة نجح فيها بتقدير C أو أعلى.", rest)
 
+    def test_same_name_under_another_number(self):
+        self.plan([s for s in SECTIONS if s.course_code != "TST1"] + [Section("NEW1", "1", name=COURSES["TST1"].name, hours=3)])
+        self.assertIn(f"يوجد اسم مشابه في الجدول وهو {COURSES['TST1'].name} (NEW1)", self.client.get("/courses").text)
+
     def test_sara(self):
         self.plan()
         page = self.post("/schedule", text=SARA).text
