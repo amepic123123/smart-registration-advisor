@@ -13,6 +13,7 @@ class Course:
     difficulty: int  # 1 to 5
     prerequisites: tuple[str, ...] = ()
     corequisites: tuple[str, ...] = ()
+    min_completed_hours: int = 0  # "90CH" in the prerequisites column
     requirement: str | None = None  # plan group such as electives, when the file gives one
 
 
@@ -50,6 +51,8 @@ class Standing:
     gpa: float | None = None
     on_probation: bool = False
     in_progress: frozenset[str] = frozenset()
+    completed_hours: int = 0
+    hours_to_graduate: int | None = None  # None = unknown
 
 
 @dataclass(frozen=True)

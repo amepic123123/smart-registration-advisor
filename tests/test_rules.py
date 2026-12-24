@@ -24,10 +24,13 @@ class RulesTest(unittest.TestCase):
 
     def test_r1_prerequisite(self):
         needs = {"C1": {"prerequisites": ("C8",)}}
-        for grade, broken in (("D", []), ("A", []), ("D-", ["R1"]), ("F", ["R1"]), ("W", ["R1"]), ("I", ["R1"])):
+        for grade, broken in (("D", []), ("A", []), ("F", ["R1"]), ("W", ["R1"]), ("I", ["R1"])):
             with self.subTest(grade=grade):
                 self.assertEqual(self.rules(standing=Standing({"C8": grade}), **needs), broken)
         self.assertEqual(self.rules(**needs), ["R1"])
+        ninety = {"C1": {"min_completed_hours": 90}}
+        self.assertEqual(self.rules(standing=Standing({}, completed_hours=89), **ninety), ["R1"])
+        self.assertEqual(self.rules(standing=Standing({}, completed_hours=90), **ninety), [])
         self.assertEqual(self.rules(standing=Standing({}, in_progress=frozenset({"C8"})), **needs), [])
 
     def test_r2_corequisite(self):
@@ -51,6 +54,10 @@ class RulesTest(unittest.TestCase):
             return self.rules([section(f"C{n}") for n in range(1, count + 1)], Standing({}, **standing), approved=approved)
         self.assertEqual(load(3), ["R4"])
         self.assertEqual(load(6), [])
+        self.assertEqual(load(3, hours_to_graduate=9), [])  # last term before graduation
+        self.assertEqual(load(3, hours_to_graduate=12), ["R4"])
+        self.assertEqual(load(5, gpa=1.99), ["R4"])  # probation follows from the GPA
+        self.assertEqual(load(5, gpa=2.0), [])
         self.assertEqual(load(7, gpa=4.0), ["R4"])
         self.assertEqual(load(7, gpa=3.0, approved=True), [])
         self.assertEqual(load(7, gpa=2.99, approved=True), ["R4"])
@@ -97,9 +104,18 @@ class RulesTest(unittest.TestCase):
         for v in found:
             self.assertIn(v.article, articles[v.rule])
 
+    def test_hour_limits_quote_the_right_article(self):
+        def article(count, **standing):
+            sections = [section(f"C{n}") for n in range(1, count + 1)]
+            return [v.article for v in check(sections, Standing({}, **standing), CATALOG, sections)]
+        self.assertEqual(article(3), [3])
+        self.assertEqual(article(7, gpa=3.5), [4])
+        self.assertEqual(article(5, gpa=1.5), [5])
+
     def test_unknown_grade_is_not_guessed(self):
-        with self.assertRaises(ValueError):
-            passed("?")
+        for grade in ("?", "D-", "A+", "", "c"):
+            with self.subTest(grade=grade), self.assertRaises(ValueError):
+                passed(grade)
         self.assertTrue(can_repeat(None))
 
 
