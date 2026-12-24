@@ -97,10 +97,12 @@ class PDFTests(unittest.TestCase):
             return line(y, (296, code), (132, hours), (120, mark), (250, "رسم"), (53, "2024"))
         plan = self.read(entry(60, "1234567890", "تدرس/هـ") + entry(72, "1234567891", "أ+")
                          + entry(84, "1234567892", "معفى***") + entry(96, "1234567893", "")
-                         + entry(108, "1234567894", "ناجح", "٠") + entry(120, "1234567895", "د+"))
+                         + entry(108, "1234567894", "ناجح", "٠") + entry(120, "1234567895", "د+")
+                         + entry(132, "1234567896", "تدرس/د") + entry(144, "1234567897", "معفى/ب"))
         self.assertEqual([(r.grade, r.in_progress, r.unclear) for r in plan.rows], [
-            ("F", True, ("grade",)), ("A", False, ()), ("P", False, ("grade",)),
+            ("F", True, ()), ("A", False, ()), ("P", False, ()),
             (None, False, ("grade",)), ("P", False, ()), ("D+", False, ()),
+            (None, True, ("grade",)), ("P", False, ("grade",)),
         ])
 
     def test_page_limit_and_no_text(self):

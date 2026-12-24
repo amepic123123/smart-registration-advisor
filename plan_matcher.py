@@ -42,6 +42,12 @@ def _words(text):
     return {re.sub("^(و?)ال(?=..)", r"\1", w) for part in re.split(r"[\s/()-]+", text) if (w := _key(part))}
 
 
+def _same_words(a, b):
+    """One name holds every word of the other."""
+    a, b = _words(a), _words(b)
+    return bool(a and b) and (a <= b or b <= a)
+
+
 def _code(text):
     # Punctuation can be meaningful in an identifier. Never discard a damaged digit.
     return text.strip().casefold().translate(_FOLD)
@@ -103,8 +109,7 @@ def match(rows, catalog) -> tuple[Match, ...]:
         by_code = [c for c in catalog.values() if code and _code(c.code) == code]
         by_name = [c for c in catalog.values() if name and _key(c.name) == name]
         if len(by_code) == 1 and not by_name and by_code[0].hours == row.hours and not {"code", "name"} & set(row.unclear):
-            ours, theirs = _words(row.name), _words(by_code[0].name)
-            if ours and (ours <= theirs or theirs <= ours):  # same number and hours, and only the wording differs
+            if _same_words(row.name, by_code[0].name):  # same number and hours, and only the wording differs
                 row, by_name = replace(row, name=by_code[0].name), by_code
         common = [c for c in by_code if c in by_name]
         choices = tuple(by_code + [c for c in by_name if c not in by_code])
@@ -112,7 +117,8 @@ def match(rows, catalog) -> tuple[Match, ...]:
         questions = []
         # Read clearly and unlike anything in the catalog: it counts in the average and is never suggested.
         outside = (not choices and code.isdecimal() and name and not {"code", "name"} & set(row.unclear)
-                   and not any(similar_name(row.name, c.name) for c in catalog.values()))
+                   and not any(similar_name(row.name, c.name) or _near(_code(c.code), code) and _same_words(row.name, c.name)
+                               for c in catalog.values()))
         if not course and not outside:
             near = [c for c in choices if _near(_code(c.code), code) and _near(_key(c.name), name)]
             if len(near) > 1:

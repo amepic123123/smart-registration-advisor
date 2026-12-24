@@ -110,10 +110,11 @@ def _report_grade(mark):
     if mark in ("تدرس", "سردت"):
         return None, True, False
     if "تدرس" in mark:
-        # An earlier failure alongside a current attempt needs confirmation.
-        return ("F" if set(mark.split("/")) == {"ه", "تدرس"} else None), True, True
+        # Failed before and taking it again. Any other mark beside a current attempt needs confirmation.
+        failed = set(mark.split("/")) == {"ه", "تدرس"}
+        return ("F" if failed else None), True, not failed
     if "معفى" in mark:
-        return "P", False, True
+        return "P", False, re.sub(r"\W", "", mark) != "معفى"  # the signs beside it point to a footnote
     if not mark:
         return None, False, False
     if mark[0] in "+-":
@@ -136,7 +137,7 @@ def _report_rows(line, following, equivalents, in_table):
         code = "".join(cell(line, .46, .535))
         # The hours column moves a little between reports, so its number separates the title from the mark.
         tail = " ".join(cell(line, .165, .245))
-        split = re.fullmatch(r"(\D*)(\d{1,2})(\D*)", tail)
+        split = re.fullmatch(r"(.*?)(\d{1,2})(\D*)", tail)
         rest, credit, mark = split.groups() if split else ("", "", tail)
         title, mark = cell(line, .245, .46) + rest.split(), "".join(mark.split())
         if not (title or credit):
@@ -149,7 +150,8 @@ def _report_rows(line, following, equivalents, in_table):
         if not re.fullmatch(r"\d{1,2}", credit) and not ((in_table or paired) and mark):
             continue
         unclear = []
-        if not re.fullmatch(r"\d{7,10}", code):
+        level_exam = mark == "ناجح" and credit == "0" and re.fullmatch(r"\d{7}", code)
+        if not re.fullmatch(r"\d{9,10}", code) and not level_exam:
             unclear.append("code")
         if not cell(following, .46, .535) and not cell(following, .08, .245):
             extra = cell(following, .245, .46)

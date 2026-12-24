@@ -79,7 +79,8 @@ class MatcherTests(unittest.TestCase):
         far = PlanRow("99999", "تاريخ الفن", 3, "B")
         self.assertEqual(match([far], CAT)[0].questions, ())
         self.assertEqual(apply_answers(match([far], CAT), {}), (far,))
-        for row in (replace(far, unclear=("code",)), replace(far, code="9999O"), replace(far, name="مقدمة في الإحصا")):
+        for row in (replace(far, unclear=("code",)), replace(far, code="9999O"), replace(far, name="مقدمة في الإحصا"),
+                    replace(far, code="2014", name="الإحصاء")):  # a lost digit and a cut name
             self.assertEqual(match([row], CAT)[0].questions[0].field, "course")
         self.assertEqual(match([replace(ROW, name=B.name, grade=None)], CAT)[0].questions, ())  # not taken yet
 
