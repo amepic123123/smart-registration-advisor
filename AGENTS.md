@@ -18,9 +18,10 @@ Student data means: name, university number, uploaded plan, grades, GPA, hours, 
 
 ## Design
 
-Calm and precise: white space, one deep blue, one typeface, no decoration. Colour means something or is not used.
+White pages, one strong blue, and a yellow highlighter for what matters. The home page tells the story by scrolling. Rafeeq the robot lives on every page.
 
 - Extend `templates/base.html` and use what is in `static/style.css`: `panel` for forms, `button`, `part` for page sections, plain tables for lists with a source. Use the colour variables, never new hex colours in templates.
+- Rafeeq reacts by himself: `<p role="alert">` for an error confuses him, `<p data-rafeeq="happy">` for a success makes him celebrate. The text must stay readable on the page without him.
 - Show any schedule with the `week` macro in `templates/_week.html`.
 - Arabic first, right to left, Western digits. Check every page at 390px wide, in light and dark mode.
 - Fonts, scripts and images are served from `static/`. Nothing loads from outside.
