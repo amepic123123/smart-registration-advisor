@@ -33,15 +33,19 @@ def _load_key(path):
 
 
 def create_app(config=None):
+    from auth import auth
+
     config = config or {}
     app = Flask(__name__, instance_path=config.get("INSTANCE_PATH"))
     instance = Path(app.instance_path)
     instance.mkdir(mode=0o700, parents=True, exist_ok=True)
     app.config.from_mapping(DATABASE=instance / "advisor.sqlite3", SECRET_KEY=os.getenv("SECRET_KEY"))
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax")
     app.config.update(config)
     if not app.secret_key:
         app.secret_key = _load_key(instance / "secret_key")
 
+    app.register_blueprint(auth, cli_group=None)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
         get_db().executescript(schema.read())

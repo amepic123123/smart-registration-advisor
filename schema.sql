@@ -27,3 +27,10 @@ CREATE TABLE IF NOT EXISTS schedules (
     data TEXT NOT NULL,
     FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id)
 );
+
+-- Kept separate so authentication never loads redaction data.
+CREATE TABLE IF NOT EXISTS student_identity (
+    student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    full_name TEXT NOT NULL,
+    university_number TEXT NOT NULL
+);

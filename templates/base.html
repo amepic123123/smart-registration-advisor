@@ -13,7 +13,18 @@
       <rect width="32" height="32" rx="9" fill="currentColor"/>
       <path d="M6 12 16 7l10 5-10 5zM10 16v5q6 5 12 0v-5M26 12v8" stroke="white" stroke-width="2" stroke-linejoin="round"/>
     </svg>
-    مرشد التسجيل الذكي
+    <a href="{{ url_for('home') }}">مرشد التسجيل الذكي</a>
+    <nav>
+      {% if g.user %}
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button>تسجيل الخروج</button>
+      </form>
+      {% else %}
+      <a href="{{ url_for('auth.login') }}">تسجيل الدخول</a>
+      <a href="{{ url_for('auth.signup') }}">حساب جديد</a>
+      {% endif %}
+    </nav>
   </header>
   <main>{% block content %}{% endblock %}</main>
 </body>

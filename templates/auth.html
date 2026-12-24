@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% set heading = "إنشاء حساب طالب" if signup else "تسجيل الدخول" %}
+{% block title %}{{ heading }} | مرشد التسجيل الذكي{% endblock %}
+{% block content %}
+<form class="panel" method="post" action="{{ request.path }}">
+  <h1>{{ heading }}</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>اسم المستخدم
+    <input name="username" autocomplete="username" dir="auto" required>
+  </label>
+  <label>كلمة المرور
+    <input type="password" name="password" autocomplete="{{ 'new' if signup else 'current' }}-password" required>
+  </label>
+  {% if signup %}
+  <p id="privacy">نحفظ اسمك الكامل ورقمك الجامعي فقط لإزالتهما من نصوصك محليًا قبل إرسالها إلى أي نموذج ذكاء اصطناعي.</p>
+  <label>الاسم الكامل
+    <input name="full_name" autocomplete="name" aria-describedby="privacy" dir="auto" required>
+  </label>
+  <label>الرقم الجامعي
+    <input name="university_number" inputmode="numeric" aria-describedby="privacy" dir="ltr" required>
+  </label>
+  {% endif %}
+  <button>{{ heading }}</button>
+</form>
+{% endblock %}

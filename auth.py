@@ -1,0 +1,146 @@
+import secrets
+import sqlite3
+from functools import wraps
+
+import click
+from flask import Blueprint, abort, g, redirect, render_template, request, session, url_for
+from werkzeug.security import check_password_hash, generate_password_hash
+
+from app import get_db
+
+auth = Blueprint("auth", __name__)
+
+
+@auth.app_template_global()
+def csrf_token():
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+    return session["csrf_token"]
+
+
+@auth.before_app_request
+def check_request():
+    if request.method == "POST":
+        expected = session.get("csrf_token")
+        supplied = request.form.get("csrf_token", "")
+        if not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
+            abort(400)
+    g.user = None
+    if "user_id" in session:
+        g.user = get_db().execute(
+            "SELECT id, role FROM users WHERE id = ?", (session["user_id"],)
+        ).fetchone()
+
+
+@auth.after_app_request
+def prevent_private_caching(response):
+    if g.get("user") or request.blueprint == "auth":
+        response.cache_control.no_store = True
+    return response
+
+
+def _require(role):
+    def decorate(view):
+        @wraps(view)
+        def wrapped(*args, **kwargs):
+            if g.user is None:
+                return redirect(url_for("auth.login"))
+            if g.user["role"] != role:
+                abort(404)
+            return view(*args, **kwargs)
+        return wrapped
+    return decorate
+
+
+student_required = _require("student")
+admin_required = _require("admin")
+
+
+def student_row(table, row_id):
+    if not g.user or g.user["role"] != "student" or table not in ("plans", "schedules"):
+        abort(404)
+    if not 0 < row_id < 2**63:
+        abort(404)
+    row = get_db().execute(
+        f"SELECT * FROM {table} WHERE id = ? AND student_id = ?", (row_id, g.user["id"])
+    ).fetchone()
+    if row is None:
+        abort(404)
+    return row
+
+
+@auth.get("/schedules/<int:schedule_id>")
+@student_required
+def schedule(schedule_id):
+    return render_template("schedule.html", schedule=student_row("schedules", schedule_id))
+
+
+@auth.route("/signup", methods=["GET", "POST"])
+def signup():
+    error = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        name = request.form.get("full_name", "").strip()
+        number = request.form.get("university_number", "").strip()
+        if not (username and password.strip() and name and number):
+            error = "يرجى تعبئة جميع الحقول."
+        else:
+            db = get_db()
+            try:
+                with db:
+                    user = db.execute(
+                        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'student')",
+                        (username, generate_password_hash(password)),
+                    )
+                    db.execute(
+                        "INSERT INTO student_identity (student_id, full_name, university_number) VALUES (?, ?, ?)",
+                        (user.lastrowid, name, number),
+                    )
+                return redirect(url_for("auth.login"))
+            except sqlite3.IntegrityError:
+                error = "تعذّر إنشاء الحساب. جرّب اسم مستخدم آخر."
+    return render_template("auth.html", signup=True, error=error)
+
+
+@auth.route("/login", methods=["GET", "POST"])
+def login():
+    error = None
+    if request.method == "POST":
+        user = get_db().execute(
+            "SELECT id, password_hash FROM users WHERE username = ?",
+            (request.form.get("username", "").strip(),),
+        ).fetchone()
+        password = request.form.get("password", "")
+        if user is None:
+            generate_password_hash(password)  # Match the work of checking a real account.
+        elif check_password_hash(user["password_hash"], password):
+            session.clear()
+            session["user_id"] = user["id"]
+            return redirect(url_for("home"))
+        error = "اسم المستخدم أو كلمة المرور غير صحيحة."
+    return render_template("auth.html", signup=False, error=error)
+
+
+@auth.post("/logout")
+def logout():
+    session.clear()
+    return redirect(url_for("home"))
+
+
+@auth.cli.command("create-admin")
+@click.argument("username")
+@click.password_option()
+def create_admin(username, password):
+    if not username.strip() or not password.strip():
+        raise click.ClickException("Username and password are required.")
+    db = get_db()
+    try:
+        with db:
+            db.execute(
+                "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'admin')",
+                (username.strip(), generate_password_hash(password)),
+            )
+    except sqlite3.IntegrityError:
+        raise click.ClickException("Account could not be created.") from None
+    click.echo("Admin created.")
