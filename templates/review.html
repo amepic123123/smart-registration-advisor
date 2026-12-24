@@ -7,6 +7,7 @@
     <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
     {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
     <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
+    {% if plan.is_tree and not confirmed %}<p>قرأنا المواد المعلَّمة في شجرة خطتك كمواد منجزة (بلا علامات ولا معدل). راجعها وأضف ما أنجزته من متطلبات الجامعة، ويمكنك إدخال معدلك التراكمي اختياريًا.</p>{% endif %}
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </section>
@@ -49,9 +50,19 @@
       <tbody>
       {% for row in plan.rows %}
         {% set i = loop.index0 %}
+        {% if not (plan.is_tree and row.code.startswith(uni_extra_prefixes)) %}
         <tr id="course-{{ i }}">
           <th scope="row">{{ i+1 }}. {{ row.name }}<br><bdi>{{ row.code }}</bdi>
-            {% if not confirmed %}
+            {% if not confirmed and plan.is_tree and (i, 'grade') not in asked %}
+              {% set cur_state = 'in_progress' if row.in_progress else ('passed' if row.grade else 'untaken') %}
+              <label>الحالة
+                <select name="row-{{ i }}-status">
+                  <option value="passed" {% if cur_state == 'passed' %}selected{% endif %}>منجزة (ناجح)</option>
+                  <option value="in_progress" {% if cur_state == 'in_progress' %}selected{% endif %}>أدرسها هذا الفصل</option>
+                  <option value="untaken" {% if cur_state == 'untaken' %}selected{% endif %}>لم آخذها بعد</option>
+                </select>
+              </label>
+            {% elif not confirmed %}
             <details>
               <summary>تعديل</summary>
               {% for field, label in [('code','رقم المادة'), ('name','اسم المادة'), ('hours','الساعات'), ('grade','العلامة'), ('in_progress','تدرسها الآن')] %}
@@ -77,12 +88,42 @@
             {% endif %}
           </th>
           <td>{{ row.hours if row.hours is not none else '—' }}</td>
-          <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
+          <td><bdi>{{ 'ناجح (P)' if plan.is_tree and row.grade == 'P' else (row.grade or '—') }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
         </tr>
+        {% endif %}
       {% endfor %}
       </tbody>
     </table>
   </section>
+  {% if plan.is_tree and not confirmed %}
+  <section class="part">
+    <h2>متطلبات الجامعة (إجباري واختياري جامعة)</h2>
+    <p>لا تظهر مواد متطلبات الجامعة في صورة الشجرة. حدّد ما أنهيته منها في الجدول أعلاه، وأدخل هنا أي ساعات إضافية أنجزتها من إجباري أو اختياري الجامعة (مثلاً مواد اختياري جامعة غير مدرجة في الدليل).</p>
+    <label>ساعات إضافية منجزة — إجباري جامعة (0 إلى 18)
+      <input type="number" name="uni_comp_extra" min="0" max="18" inputmode="numeric" value="{{ uni_comp_extra }}">
+    </label>
+    <label>مجموع ساعات إجباري الجامعة المطلوبة في خطتك
+      <input type="number" name="uni_comp_needed" min="0" max="24" inputmode="numeric" value="{{ uni_comp_needed }}">
+    </label>
+    <label>ساعات إضافية منجزة — اختياري جامعة (0 إلى 15)
+      <input type="number" name="uni_elec_extra" min="0" max="15" inputmode="numeric" value="{{ uni_elec_extra }}">
+    </label>
+    <label>مجموع ساعات اختياري الجامعة المطلوبة في خطتك
+      <input type="number" name="uni_elec_needed" min="0" max="18" inputmode="numeric" value="{{ uni_elec_needed }}">
+    </label>
+    <label class="difference">
+      <input type="checkbox" name="uni_done" value="yes" {% if plan.uni_answered %}checked{% endif %}>
+      أكّدت إدخال ما أنجزته من متطلبات الجامعة (إجباري واختياري)، حتى لو كانت 0 ساعات.
+    </label>
+  </section>
+  <section class="part">
+    <h2>المعدل التراكمي (اختياري)</h2>
+    <p>يمكنك تأكيد خطتك دون معدل، أو إدخال معدلك التراكمي اختياريًا لتطبيق قواعد الإنذار الأكاديمي (أقل من 2.0) أو زيادة العبء (3.0 فأعلى).</p>
+    <label>المعدل التراكمي من 4.00 (اختياري)
+      <input type="number" name="student_gpa" min="0" max="4" step="0.01" inputmode="decimal" value="{{ '%.2f'|format(plan.student_gpa) if plan.student_gpa is not none else '' }}" placeholder="اتركه فارغًا إن لم ترد إدخاله">
+    </label>
+  </section>
+  {% endif %}
   {% if plan.groups %}
   <section class="part">
     <h2>أقسام خطتك</h2>

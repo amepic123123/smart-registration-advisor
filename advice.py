@@ -11,7 +11,7 @@ from ai_client import AIUnavailable, NotSent, understand
 from app import get_db
 from auth import student_required, student_row
 from eligibility import Reason, decide
-from gpa import GRADUATION_HOURS, counted_groups, scale_for, standing
+from gpa import GRADE_POINTS, GRADUATION_HOURS, PROBATION_GPA, counted_groups, scale_for, standing
 from guide import load_guide
 from importer import load_catalog
 from models import DAYS, WISH_TYPES, Course, PlanRow, online_days, request_from_json
@@ -69,6 +69,8 @@ def _student():
     catalog = _with_it_majors(catalog, listed)
     g.points = scale_for(plan, plan.rows, catalog)
     status = replace(standing(plan.rows, catalog, GRADUATION_HOURS, g.points), groups=counted_groups(plan), major=major)
+    if status.gpa is None and plan.student_gpa is not None:
+        status = replace(status, gpa=plan.student_gpa, on_probation=plan.student_gpa < PROBATION_GPA)
     g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
     sure = {row["code"] for row in db.execute("SELECT code FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))}
     g.sure = {code: course for code, course in g.unlisted.items() if code in sure}
@@ -146,12 +148,17 @@ def what_if():
     if not course or case not in ("fail", "postpone"):
         abort(400)
     rows = load_plan(get_db(), g.user["id"]).rows
-    after = standing(rows + (PlanRow(course.code, course.name, course.hours, "F"),), catalog, points=g.points)
-    change = f"يصبح معدلك {after.gpa:.2f}" + (f" بدل {status.gpa:.2f}" if status.gpa is not None else "")
+    has_letter_grades = any(r.grade in GRADE_POINTS for r in rows)
     found = [replace(d, reason=replace(d.reason, text=_named(d.reason.text, catalog)))
              for d in delays(course.code, case == "fail", status, catalog)]
-    return render_template("what_if.html", **page, course=course, case=case, after=after, delays=found,
-                           gpa_text=f"{change} إذا بقيت علاماتك الأخرى كما هي، لأن الرسوب يدخل في المعدل.")
+    if has_letter_grades:
+        after = standing(rows + (PlanRow(course.code, course.name, course.hours, "F"),), catalog, points=g.points)
+        change = f"يصبح معدلك {after.gpa:.2f}" + (f" بدل {status.gpa:.2f}" if status.gpa is not None else "")
+        gpa_text = f"{change} إذا بقيت علاماتك الأخرى كما هي، لأن الرسوب يدخل في المعدل."
+    else:
+        after = status
+        gpa_text = "خطتك بلا علامات (دون معدل)، لذلك نعرض المواد التي تتأخر عند الرسوب أو التأجيل فقط."
+    return render_template("what_if.html", **page, course=course, case=case, after=after, delays=found, gpa_text=gpa_text)
 
 
 def _understand(text, catalog):

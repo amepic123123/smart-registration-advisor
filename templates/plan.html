@@ -8,7 +8,7 @@
   {% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if available %}
-    <p>ارفع خطتك وراجع المواد والعلامات. لن نستخدمها قبل تأكيدك.</p>
+    <p>ارفع خطتك الدراسية (ملف PDF أو صورة جدول العلامات أو صورة شجرة الخطة المعلَّمة) وراجع المواد قبل التأكيد.</p>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>ملف الخطة
