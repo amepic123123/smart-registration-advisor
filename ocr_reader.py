@@ -253,10 +253,11 @@ def read_image(path, table_box=None) -> PDFPlan:
         minimum = 90 if i == 1 else 75
         readings.append([(a or b, a == b and min(c, d) >= minimum)
                          for (a, c), (b, d) in zip(first, second)])
-    # The reader knows Latin grades only, and can see a confident D in the failing mark هـ.
-    # A column that is mostly not Latin grades is therefore left to the student.
+    # The reader knows Latin grades only, and can see a confident D in the failing mark هـ, or C in ج.
+    # Unless most of the column is Latin and a clear A, B or F proves it, the student fills in the grades.
     marks = [text for text, _ in readings[3]]
-    if sum(text in _GRADES for text in marks) * 2 < len(marks):
+    latin = any(sure and text in _GRADES and text[0] in "ABF" for text, sure in readings[3])
+    if not latin or sum(text in _GRADES for text in marks) * 2 < len(marks):
         readings[3] = [("", False)] * len(marks)
     rows = []
     for row in zip(*readings[:5]):

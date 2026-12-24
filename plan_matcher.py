@@ -172,6 +172,7 @@ def apply_answers(rows, answers) -> tuple[PlanRow, ...]:
                 raise ValueError("الإجابة لا تطابق المادة المختارة.")
             if result.hours != course.hours and "hours" not in missing:
                 raise ValueError("عدد الساعات لا يطابق المادة المختارة.")
+            result = replace(result, code=course.code)  # rules compare exact codes
         updated.append(result)
     if pending:
         raise ValueError("إجابة لا تخص أي سؤال.")

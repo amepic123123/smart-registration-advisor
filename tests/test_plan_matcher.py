@@ -20,6 +20,9 @@ class MatcherTests(unittest.TestCase):
         self.assertEqual([q.field for q in found[0].questions], ["grade"])
         lower, = match((replace(row, code="tst1", unclear=("code",)),), {"TST1": course})
         self.assertEqual(apply_answers([lower], {})[0].code, "TST1")
+        chosen, = match((replace(row, code="tst1", name="اسم مختلف تمامًا", unclear=()),), {"TST1": course})
+        answers = {(0, q.field): "TST1" if q.field == "course" else "B" for q in chosen.questions}
+        self.assertEqual(apply_answers([chosen], answers)[0].code, "TST1")
         self.assertEqual(apply_answers(found, {(0, "grade"): "B"})[0].unclear, ())
         other = match((replace(row, name="مادة أخرى"),), {"TST1": course})
         self.assertIn("name", [q.field for q in other[0].questions])
