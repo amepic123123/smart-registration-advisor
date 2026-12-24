@@ -10,7 +10,7 @@ from ai_client import AIUnavailable, NotSent, understand
 from app import get_db
 from auth import student_required, student_row
 from eligibility import Reason, decide
-from gpa import GRADUATION_HOURS, standing
+from gpa import GRADUATION_HOURS, scale_for, standing
 from guide import load_guide
 from models import DAYS, WISH_TYPES, Course, PlanRow, request_from_json
 from request_parser import parse_plain
@@ -53,7 +53,8 @@ def _student():
     major = listed if plan.lists_all else None
     if major is None:  # we cannot tell the major, so other majors' courses stay out
         catalog = {code: c for code, c in catalog.items() if not c.plan_only or code in listed}
-    status = replace(standing(plan.rows, catalog, GRADUATION_HOURS), groups=plan.groups, major=major)
+    g.points = scale_for(plan, plan.rows, catalog)
+    status = replace(standing(plan.rows, catalog, GRADUATION_HOURS, g.points), groups=plan.groups, major=major)
     g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
     sure = {row["code"] for row in db.execute("SELECT code FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))}
     g.sure = {code: course for code, course in g.unlisted.items() if code in sure}
@@ -128,7 +129,7 @@ def what_if():
     if not course or case not in ("fail", "postpone"):
         abort(400)
     rows = load_plan(get_db(), g.user["id"]).rows
-    after = standing(rows + (PlanRow(course.code, course.name, course.hours, "F"),), catalog)
+    after = standing(rows + (PlanRow(course.code, course.name, course.hours, "F"),), catalog, points=g.points)
     change = f"يصبح معدلك {after.gpa:.2f}" + (f" بدل {status.gpa:.2f}" if status.gpa is not None else "")
     found = [replace(d, reason=replace(d.reason, text=_named(d.reason.text, catalog)))
              for d in delays(course.code, case == "fail", status, catalog)]

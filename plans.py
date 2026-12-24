@@ -8,7 +8,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 
 from app import get_db
 from auth import student_required, student_row
-from gpa import VALID_GRADES, standing
+from gpa import UNIVERSITY_POINTS, VALID_GRADES, scale_for, standing
 from ocr_reader import TableNotFound, read_image
 from pdf_reader import NoText, PDFPlan, _LIMIT, read_pdf
 from plan_matcher import apply_answers, match
@@ -117,10 +117,14 @@ def _edited(matches, catalog):
     return apply_answers(checked, answers)
 
 
-def _totals(plan, catalog):
+def _known(plan, catalog):
     # Unknown grades have no numeric value until the student supplies one.
-    rows = [r for r in plan.rows if r.grade in VALID_GRADES and (r.hours is not None or r.code in catalog)]
-    result = standing(rows, catalog)
+    return [r for r in plan.rows if r.grade in VALID_GRADES and (r.hours is not None or r.code in catalog)]
+
+
+def _totals(plan, catalog):
+    rows = _known(plan, catalog)
+    result = standing(rows, catalog, points=scale_for(plan, rows, catalog))
     rounded = round(result.gpa, 2) if result.gpa is not None else None
     mismatch = ((plan.printed_gpa is not None and rounded != plan.printed_gpa)
                 or (plan.printed_hours is not None and result.completed_hours != plan.printed_hours))
@@ -166,4 +170,5 @@ def review(plan_id):
     outside = sum(1 for m in matches if not m.course and not m.questions and (m.row.grade or m.row.in_progress))
     return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside,
                            asked={(q.row_index, q.field) for q in questions},
-                           totals=totals, mismatch=mismatch, grades=sorted(VALID_GRADES), error=error)
+                           totals=totals, mismatch=mismatch, 
+                           university_scale=scale_for(plan, _known(plan, catalog), catalog) is UNIVERSITY_POINTS, grades=sorted(VALID_GRADES), error=error)

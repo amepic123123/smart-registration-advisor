@@ -18,6 +18,11 @@ GRADE_POINTS = {
     "D": 1.0,
     "F": 0.0,
 }
+# The Hashemite University's own scale (regulation 3 of 2023), used by the plans it prints.
+UNIVERSITY_POINTS = {
+    "A+": 4.0, "A": 3.75, "A-": 3.5, "B+": 3.25, "B": 3.0, "B-": 2.75,
+    "C+": 2.5, "C": 2.25, "C-": 2.0, "D+": 1.75, "D": 1.5, "F": 0.0,
+}
 # Articles 13, 14, 15: W, I and P do not enter the GPA.
 NO_GPA_GRADES = frozenset({"W", "I", "P"})
 # Articles 13, 14: W and I are not final grades, so they never erase an earlier final mark.
@@ -89,7 +94,15 @@ def resolve_repeats(rows):
     return grades, in_progress
 
 
-def standing(rows, catalog=None, graduation_hours=None):
+def scale_for(plan, rows, catalog=None):
+    """The guide's scale, unless only the university's own scale gives the average printed on the plan."""
+    def gives(points):
+        gpa = standing(rows, catalog, points=points).gpa
+        return gpa is not None and round(gpa, 2) == plan.printed_gpa
+    return UNIVERSITY_POINTS if not gives(GRADE_POINTS) and gives(UNIVERSITY_POINTS) else GRADE_POINTS
+
+
+def standing(rows, catalog=None, graduation_hours=None, points=GRADE_POINTS):
     """Build a Standing (grades, GPA, probation, in-progress, completed hours) from plan rows."""
     if graduation_hours is not None and (type(graduation_hours) is not int or graduation_hours < 0):
         raise ValueError(f"bad graduation_hours: {graduation_hours!r}")
@@ -108,7 +121,7 @@ def standing(rows, catalog=None, graduation_hours=None):
             raise ValueError(f"missing hours for {code}")
         hours = hours_by_code[code]
         if counts_gpa:
-            total_points += Decimal(str(GRADE_POINTS[grade])) * hours
+            total_points += Decimal(str(points[grade])) * hours
             gpa_hours += hours
         if counts_completed:
             completed_hours += hours
