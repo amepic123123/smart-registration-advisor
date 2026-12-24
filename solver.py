@@ -9,6 +9,8 @@ from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, check, corequisites, ha
                    on_probation, passed)
 
 DEFAULT_HOURS = 15
+MAX_CONDITIONS, MAX_PREFERENCES = 10, 6
+SET_STEPS = 15_000  # of the budget, for listing the course sets of one combination of wishes
 BUDGET = 200_000  # search steps per question, so a hard request ends at the same point every time
 _DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس",
             "friday": "الجمعة", "saturday": "السبت"}
@@ -72,22 +74,26 @@ def _fits(a, b):
 class _Search:
     def __init__(self, sections, standing, catalog):
         self.sections, self.standing, self.catalog, self.steps = sections, standing, catalog, BUDGET
+        self.partial = False  # True when some possibilities were not tried
         needed_by = defaultdict(set)
         for course in catalog.values():
             for code in course.prerequisites:
                 needed_by[code].add(course.code)
         self.opens = {code: len(needed_by[code]) for code in catalog}
 
-    def step(self):
-        self.steps -= 1
+    def step(self, count=1):
+        self.steps -= count
         if self.steps < 0:
             raise _OutOfSteps
 
     def options(self, wishes):
         """Sections by course that respect these wishes. Sections with equal times count once."""
+        self.step(len(self.sections))
         options = defaultdict(dict)
+        excluded = {code for w in wishes if w.type == "exclude_course" for code in find_courses(w.value, self.catalog)}
+        wishes = [w for w in wishes if w.type != "exclude_course"]
         for s in self.sections:
-            if not any(_breaks(s, wish, self.catalog) for wish in wishes):
+            if s.course_code not in excluded and not any(_breaks(s, wish, self.catalog) for wish in wishes):
                 options[s.course_code].setdefault(frozenset(s.meetings), s)
         return {code: tuple(found.values()) for code, found in options.items()}
 
@@ -95,15 +101,20 @@ class _Search:
         """Sets of courses with exactly these hours, most useful first."""
         if not required <= set(options):
             return []
-        codes = sorted(options, key=lambda c: (c not in required, c))
+        grades = self.standing.grades
+        # Useful courses first, so a search that is cut short has already seen the good sets.
+        codes = sorted(options, key=lambda c: (c not in required, passed(grades.get(c)), c not in grades, -self.opens[c], c))
         apart = {frozenset(pair) for pair in combinations(codes, 2) if not any(_fits(a, b) for a in options[pair[0]] for b in options[pair[1]])}
         left = [0]
         for code in reversed(codes):
             left.append(left[-1] + self.catalog[code].hours)
         left.reverse()
-        found = []
+        found, end = [], self.steps - SET_STEPS
 
         def grow(i, chosen, missing):
+            if self.steps < end:
+                self.partial = True
+                return
             self.step()
             if missing == 0:
                 if required <= set(chosen):
@@ -119,7 +130,6 @@ class _Search:
                 grow(i + 1, chosen, missing)
 
         grow(0, (), hours)
-        grades = self.standing.grades
 
         def rank(chosen):
             return (sum(passed(grades.get(c)) for c in chosen),  # repeating a passed course adds no hours
@@ -143,7 +153,17 @@ class _Search:
 
     def find(self, hours, conditions, preferences, required, count=3):
         """Up to count (sections, missed preferences), missing as few preferences as possible."""
-        results, seen = [], set()
+        results = []
+        try:
+            self._fill(results, hours, conditions, preferences, required, count)
+        except _OutOfSteps:
+            self.partial = True
+            if not results:
+                raise
+        return results
+
+    def _fill(self, results, hours, conditions, preferences, required, count):
+        seen = set()
         for missed in range(len(preferences) + 1):
             for dropped in combinations(preferences, missed):
                 kept = [w for w in preferences if w not in dropped]
@@ -158,14 +178,13 @@ class _Search:
                         seen.add(chosen)
                         results.append((best, dropped))
                         if len(results) == count:
-                            return results
+                            return
         for best, dropped in results[:]:  # few course sets: offer the same courses at other times
             options = self.options([*conditions, *(w for w in preferences if w not in dropped)])
             for other in sorted(islice(self.timings([s.course_code for s in best], options), 500), key=_scatter)[1:]:
                 if len(results) == count:
-                    return results
+                    return
                 results.append((other, dropped))
-        return results
 
 
 def _scatter(sections):
@@ -197,6 +216,8 @@ def _hours_wanted(request, standing, advisor_approved):
 
 def build(request, standing, catalog, timetable, courses=None, advisor_approved=False):
     """courses: codes that may be suggested, or None for every course the rules allow."""
+    if len(set(request.conditions)) > MAX_CONDITIONS or len(set(request.preferences)) > MAX_PREFERENCES:
+        return Result((), (Reason(f"اكتب {MAX_CONDITIONS} شروط و{MAX_PREFERENCES} تفضيلات كحد أقصى."),))
     timetable = tuple(timetable)
     wanted, low, reasons = _hours_wanted(request, standing, advisor_approved)
 
@@ -248,9 +269,10 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
     except _OutOfSteps:
         reasons.append(Reason("طلبك واسع جداً، فلم نجرّب كل الاحتمالات. أضف شرطاً أو احذف تفضيلاً."))
 
-    if hours < wanted:
+    if hours < wanted and (found or not search.partial):
+        search.steps = BUDGET  # one budget for the whole explanation
+
         def reaches(without):
-            search.steps = BUDGET
             try:
                 rest = [w for w in conditions if w != without]
                 must = required - set(find_courses(without.value, catalog)) if without.type == "include_course" else required
@@ -258,7 +280,7 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
             except _OutOfSteps:
                 return False
         blocking = [_describe(w) for w in conditions if reaches(w)]
-        text = f"أكبر عدد ممكن هو {hours} ساعة بدل {wanted}." if found else f"لا يوجد جدول من {low}{f' إلى {wanted}' if wanted > low else ''} ساعة يحقق كل شروطك."
+        text = f"أكبر عدد {'وجدناه' if search.partial else 'ممكن'} هو {hours} ساعة بدل {wanted}." if found else f"لا يوجد جدول من {low}{f' إلى {wanted}' if wanted > low else ''} ساعة يحقق كل شروطك."
         text += f" السبب: {' أو '.join(blocking)}." if blocking else " السبب: المواد المسموحة لك والمطروحة هذا الفصل لا تكفي دون تعارض."
         reasons.append(Reason(text))
 

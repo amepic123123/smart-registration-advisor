@@ -1,4 +1,5 @@
 import random
+import time
 import unittest
 from dataclasses import replace
 from itertools import product
@@ -104,6 +105,17 @@ class SolverTest(unittest.TestCase):
                     best = min(best or key, key)
             found = build(Request(wanted, (condition,), wishes), NEW, catalog, timetable).schedules
             self.assertEqual(best, (-found[0].hours, sum("لم يتحقق" in n for n in found[0].notes)) if found else None)
+
+    def test_a_flood_of_wishes_ends_quickly(self):
+        times = [Wish("not_before", f"{h:02}:{m:02}") for h in range(8, 20) for m in range(0, 60, 5)]
+        for request in (Request(15, tuple(times)), Request(15, (), tuple(times))):
+            self.assertEqual(self.ask(request).schedules, ())
+        many = {f"C{i}": Course(f"C{i}", f"م{i}", 3 if i % 4 else 1, 1) for i in range(45)}
+        timetable = [section(c, str(n), ((0, 2), (1, 3), (4,))[(i + n) % 3], 8 + (i * 3 + n) % 9) for i, c in enumerate(many) for n in range(4)]
+        started = time.perf_counter()
+        build(Request(18, tuple(times[:10]), tuple(Wish("day_off", d) for d in DAYS)), NEW, many, timetable)
+        self.assertEqual([s.hours for s in build(Request(18), NEW, many, timetable).schedules], [18, 18, 18])
+        self.assertLess(time.perf_counter() - started, 10)
 
     def test_find_courses(self):
         self.assertEqual(find_courses("قواعد بيانات", CATALOG), ("T2",))
