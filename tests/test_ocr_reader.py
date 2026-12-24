@@ -112,9 +112,12 @@ class ImageTests(unittest.TestCase):
     @patch("ocr_reader._pass")
     def test_arabic_symbols_never_become_a_confident_pass(self, recognize):
         data = ("123456789", "مادة", "3", None, "2025-1")
-        recognize.side_effect = lambda job: ([("D", 99), ("", 0), ("-", 80)] if job[0] == 3 else
+        marks = [("D", 99), ("", 0), ("-", 80)]
+        recognize.side_effect = lambda job: (marks if job[0] == 3 else
                                              [("9", 99), ("3.12", 99)] if job[0] == 5 else [(data[job[0]], 96)] * 3)
         sheet().save(self.path, "PNG")
+        self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows], [(None, ("grade",))] * 3)
+        marks[:] = [("D", 99), ("D", 99), ("C", 99)]
         self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows], [(None, ("grade",))] * 3)
 
     @patch("ocr_reader._pass")
