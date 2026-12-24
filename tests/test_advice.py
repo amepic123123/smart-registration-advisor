@@ -43,11 +43,10 @@ class AdviceTests(unittest.TestCase):
             session.clear()
             session.update(user_id=number, csrf_token="t")
 
-    def plan(self, sections=SECTIONS, confirmed=True):
+    def plan(self, sections=SECTIONS, confirmed=True, plan=PDFPlan((PlanRow("TST8", "مادة منجزة", 3, "B"),), 3.0, 3)):
         with self.app.app_context():
             db = get_db()
             dataset = save_dataset(db, COURSES, sections)
-            plan = PDFPlan((PlanRow("TST8", "مادة منجزة", 3, "B"),), 3.0, 3)
             number = save_plan(db, 1, dataset, plan)
             if confirmed:
                 save_plan(db, 1, dataset, plan, plan_id=number, confirmed=True)
@@ -108,6 +107,21 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("المادة 6، صفحة 3", rest)
         self.assertIn("«أساس تجريبي»", rest)  # the name, not only the number
         self.assertIn("لا يجوز للطالب إعادة تسجيل مادة نجح فيها بتقدير C أو أعلى.", rest)
+
+    def test_only_courses_of_the_students_major(self):
+        rows = [PlanRow("TST8", "مادة منجزة", 3, "B"), *(PlanRow(code, code, 3, None) for code in ("TST1", "TST2", "TST3", "TST4", "NEW1"))]
+        self.plan([*SECTIONS, Section("NEW1", "1", name="مادة بلا دليل", hours=3)], plan=PDFPlan(tuple(rows), 3.0, 3, lists_all=True))
+        page = self.client.get("/courses").text
+        self.assertIn("TST4", page)
+        self.assertNotIn("TST5", page)  # offered and open, but it belongs to another major
+        self.assertIn("<li>مادة بلا دليل (NEW1)</li>", page)
+        self.assertNotIn("TST5", self.client.get("/what-if").text)
+        page = self.results().text  # 15 hours need the fifth course
+        self.assertIn("البديل 12 ساعة", page)
+        self.assertIn("لا يذكر متطلباتها: مادة بلا دليل.", page)
+        self.assertNotIn("TST5", page)
+        page = self.results(hours="12", type="include_course", value="TST5", kind="condition").text
+        self.assertIn("ليست في خطة تخصصك", page)
 
     def test_same_name_under_another_number(self):
         self.plan([s for s in SECTIONS if s.course_code != "TST1"] + [Section("NEW1", "1", name=COURSES["TST1"].name, hours=3)])

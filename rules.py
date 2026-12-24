@@ -7,7 +7,7 @@ HARD = 4  # difficulty 4 or 5
 MIN_HOURS, MAX_HOURS, PROBATION_HOURS, OVERLOAD_HOURS, OVERLOAD_GPA = 12, 18, 12, 21, 3.0
 
 
-GRADES = ("F", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A")  # article 15, lowest first
+GRADES = ("F", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+")  # article 15, lowest first
 
 
 def passed(grade):
@@ -90,6 +90,26 @@ def one_section(sections, **_):
     codes = [s.course_code for s in sections]
     for code in sorted({c for c in codes if codes.count(c) > 1}):
         yield Violation("R8", 10, (code,), f"أكثر من شعبة للمادة {code}")
+
+
+def outside_major(code, standing):
+    return standing.major is not None and code not in standing.major
+
+
+def finished_group(code, standing):
+    """The finished part of the plan this untaken course belongs to, or None when it can still count."""
+    groups = [g for g in standing.groups if code in g.codes]
+    if groups and code not in standing.grades and all(g.completed >= g.hours for g in groups):
+        return groups[0]
+
+
+def beyond_group(codes, standing, catalog):
+    """Would one of these courses add hours the plan no longer needs from its part?"""
+    for group in standing.groups:
+        hours = [catalog[c].hours for c in codes if c in group.codes and not passed(standing.grades.get(c))]
+        if len(hours) > 1 and sum(hours) - min(hours) >= group.hours - group.completed:
+            return True
+    return False
 
 
 def hard_courses(sections, standing, catalog, **_):

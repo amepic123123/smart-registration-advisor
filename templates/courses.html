@@ -22,6 +22,12 @@
   {{ rows(open_now) }}
   {% else %}<p role="alert">لا توجد مادة متاحة لك في جدول هذا الفصل. الأسباب في الأسفل.</p>{% endif %}
 </section>
+{% if unknown %}
+<section class="part" id="unknown"><h2>من خطتك، لكنها ليست في دليل المواد ({{ unknown | length }})</h2>
+  <p>هذه المواد مطروحة هذا الفصل. لا نقترحها لأن الدليل لا يذكر متطلباتها، فراجع التسجيل قبل أن تسجلها.</p>
+  <ul>{% for code, name in unknown.items() %}<li>{{ name }} ({{ code }})</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% if blocked %}<section class="part"><h2>غير متاحة الآن ({{ blocked | length }})</h2>{{ rows(blocked) }}</section>{% endif %}
 {% if finished %}
 <section class="part"><h2>أنهيتها ({{ finished | length }})</h2>

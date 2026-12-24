@@ -113,7 +113,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(article(5, gpa=1.5), [5])
 
     def test_unknown_grade_is_not_guessed(self):
-        for grade in ("?", "D-", "A+", "", "c"):
+        for grade in ("?", "D-", "A++", "", "c"):
             with self.subTest(grade=grade), self.assertRaises(ValueError):
                 passed(grade)
         self.assertTrue(can_repeat(None))

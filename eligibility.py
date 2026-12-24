@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from models import Course
 from plan_matcher import similar_name
-from rules import check, passed
+from rules import check, finished_group, outside_major, passed
 
 
 @dataclass(frozen=True)
@@ -20,10 +20,9 @@ class Decision:
     reasons: tuple[Reason, ...]
 
 
-def decide(standing, catalog, timetable, group_totals=None, timetable_names=None) -> dict[str, Decision]:
+def decide(standing, catalog, timetable, timetable_names=None) -> dict[str, Decision]:
     """Return decisions keyed by catalog code.
 
-    group_totals maps a requirement to (completed, required) hours.
     timetable_names maps code to the title printed in the timetable, including
     codes absent from the catalog (Section itself has no title).
     """
@@ -37,9 +36,10 @@ def decide(standing, catalog, timetable, group_totals=None, timetable_names=None
         blocks, notes = [], []
         if code in standing.in_progress:
             blocks.append(Reason("تدرس هذه المادة الآن حسب خطتك.", None))
-        totals = (group_totals or {}).get(course.requirement) if course.requirement else None
-        if totals and None not in totals and totals[0] >= totals[1]:
-            blocks.append(Reason(f"أكملت متطلبات هذه المجموعة وعددها {totals[1]} ساعة.", 17))
+        if outside_major(code, standing):
+            blocks.append(Reason("المادة ليست في خطة تخصصك.", None))
+        if done := finished_group(code, standing):
+            blocks.append(Reason(f"أنهيت ساعات «{done.name}» في خطتك ({done.completed} من {done.hours})، فلا تحتاج مادة أخرى منها.", None))
         sections = offered.get(code, ())
         if not sections:
             blocks.append(Reason("المادة غير مطروحة بهذا الرقم هذا الفصل.", 8))

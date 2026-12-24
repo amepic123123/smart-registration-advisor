@@ -3,8 +3,9 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from models import Standing
 
-# Article 15: grade points (there is no A+ or D-).
+# Article 15: grade points. Its scale ends at A, so an A+ printed on a plan counts as A.
 GRADE_POINTS = {
+    "A+": 4.0,
     "A": 4.0,
     "A-": 3.7,
     "B+": 3.3,

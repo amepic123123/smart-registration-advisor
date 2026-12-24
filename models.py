@@ -47,6 +47,15 @@ class PlanRow:
 
 
 @dataclass(frozen=True)
+class Group:
+    """One part of a study plan, such as university electives, as the plan prints it."""
+    name: str
+    hours: int  # needed from this part
+    completed: int
+    codes: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Standing:
     """What the rules need to know about a student, from the confirmed plan only."""
     grades: dict[str, str]  # course code to the grade that counts after repeats
@@ -55,6 +64,8 @@ class Standing:
     in_progress: frozenset[str] = frozenset()
     completed_hours: int = 0
     hours_to_graduate: int | None = None  # None = unknown
+    groups: tuple[Group, ...] = ()  # empty when the plan does not print its parts
+    major: frozenset[str] | None = None  # every course of the student's plan, None when it lists only taken ones
 
 
 @dataclass(frozen=True)

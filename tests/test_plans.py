@@ -7,12 +7,15 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app import create_app, get_db
-from importer import load_catalog
-from models import PlanRow
+from eligibility import decide
+from gpa import standing
+from importer import load_catalog, load_timetable
+from models import PlanRow, Request
 from ocr_reader import TableNotFound
 from pdf_reader import NoText, PDFPlan, read_pdf
 from plan_matcher import match
 from plans import _totals
+from solver import build
 from store import current_dataset, load_plan, save_dataset
 from tests.samples import COURSES, SECTIONS
 
@@ -95,9 +98,9 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(load_plan(get_db(), 1), new)
 
     def test_question_cannot_be_skipped(self):
-        url = self.draft(PDFPlan((replace(ROW, grade="أ+", unclear=("grade",)),), 3.0, 3))
+        url = self.draft(PDFPlan((replace(ROW, grade="س", unclear=("grade",)),), 3.0, 3))
         self.assertIn("answer-0-grade", self.client.get(url).text)
-        for fields in ({}, {"answer-0-grade": "A+"}, {"row-0-grade": "B"}):
+        for fields in ({}, {"answer-0-grade": "E"}, {"row-0-grade": "B"}):
             self.assertIn('role="alert"', self.post(url, action="confirm", **fields).text)
             with self.app.app_context():
                 self.assertIsNone(load_plan(get_db(), 1))
@@ -159,3 +162,17 @@ class SampleTests(unittest.TestCase):
             totals, mismatch = _totals(read, courses)
             self.assertEqual((totals.gpa, totals.completed_hours, mismatch), (gpa, hours, False))
             self.assertEqual([q for m in match(read.rows, courses) for q in m.questions], [])
+
+    def test_finished_electives_are_not_suggested(self):
+        pack = Path(__file__).resolve().parent.parent / "hackathon-student-pack" / "report-sample"
+        read, courses, sections = read_pdf(pack / "plan-report.pdf"), load_catalog(pack / "catalog.csv"), load_timetable(pack / "timetable.csv")
+        self.assertEqual([(g.completed, g.hours) for g in read.groups], [(15, 15), (9, 9), (21, 21), (65, 75), (9, 12)])
+        student = replace(standing(read.rows, courses, 132), groups=read.groups)
+        university, major = set(read.groups[1].codes), set(read.groups[4].codes)
+        allowed = {code for code, d in decide(student, courses, sections).items() if d.allowed}
+        self.assertTrue(university & {s.course_code for s in sections})  # offered, and still not suggested
+        self.assertFalse(university & allowed)
+        result = build(Request(12), student, courses, sections, allowed)
+        self.assertTrue(result.schedules)
+        for schedule in result.schedules:  # 3 hours are left in this part, so one course is enough
+            self.assertEqual(len(major & {s.course_code for s in schedule.sections}), 1)

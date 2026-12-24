@@ -83,6 +83,18 @@
       </tbody>
     </table>
   </section>
+  {% if plan.groups %}
+  <section class="part">
+    <h2>أقسام خطتك</h2>
+    <p>القسم المكتمل لا نقترح منه مواد جديدة.</p>
+    <table class="totals">
+      <thead><tr><th scope="col">القسم</th><th scope="col">المنجز</th><th scope="col">المطلوب</th></tr></thead>
+      <tbody>{% for group in plan.groups %}
+        <tr><th scope="row">{{ group.name }}{% if group.completed >= group.hours %}<br>مكتمل{% endif %}</th><td>{{ group.completed }}</td><td>{{ group.hours }}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+  </section>
+  {% endif %}
   <section class="part">
     <h2>المعدل والساعات المنجزة</h2>
     {% if questions %}<p>الحساب مبدئي إلى أن تكتمل المراجعة.</p>{% endif %}
@@ -100,7 +112,7 @@
       <button name="action" value="save" class="button recalc" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
       {% if mismatch %}
         <p role="alert">تختلف النتيجة عن الخطة المطبوعة. راجع العلامات والساعات، خصوصًا المواد المعادة.</p>
-        <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15). إذا كانت جامعتك تستخدم سلمًا آخر فقد يختلف المعدل قليلًا، ونعامل أ+ كأنها A.</p>
+        <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15)، وA+ نحسبها 4.0 أيضًا. إذا كانت جامعتك تستخدم سلمًا آخر فقد يختلف المعدل قليلًا.</p>
         <label class="difference"><input type="checkbox" name="accept_difference" value="yes" required> راجعت الفرق وأوافق على استخدام الحساب الجديد.</label>
       {% endif %}
       <button class="button" name="action" value="confirm">تأكيد خطتي</button>

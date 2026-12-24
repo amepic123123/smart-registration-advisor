@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import combinations, islice
 
 from models import DAYS, Schedule, WISH_TYPES, parse_time
-from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, check, corequisites, hard_courses, hour_limit, meetings_clash,
+from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_group, check, corequisites, hard_courses, hour_limit, meetings_clash, outside_major,
                    on_probation, passed)
 
 DEFAULT_HOURS = 15
@@ -132,7 +132,8 @@ class _Search:
                 return
             if missing < 0 or left[i] < missing:
                 return
-            if not any(frozenset((codes[i], code)) in apart for code in chosen):
+            if (not any(frozenset((codes[i], code)) in apart for code in chosen)
+                    and not beyond_group(chosen + (codes[i],), self.standing, self.catalog)):
                 grow(i + 1, chosen + (codes[i],), missing - self.catalog[codes[i]].hours)
             if codes[i] not in required:
                 grow(i + 1, chosen, missing)
@@ -252,10 +253,12 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
             name = catalog[codes[0]].name
             if codes[0] in standing.in_progress:
                 problem = Reason(f"{name}: تدرسها الآن.")
+            elif outside_major(codes[0], standing):
+                problem = Reason(f"{name}: ليست في خطة تخصصك.")
             elif broken:
                 problem = Reason(f"{name}: {broken.message}.", broken.article)
             elif any(s.course_code == codes[0] for s in timetable):
-                problem = Reason(f"{name}: أنهيت الساعات المطلوبة من مجموعتها.", 17)
+                problem = Reason(f"{name}: أنهيت الساعات المطلوبة من قسمها في خطتك.")
             else:
                 problem = Reason(f"{name}: غير مطروحة في الجدول الدراسي لهذا الفصل.", 8)
         if problem:
