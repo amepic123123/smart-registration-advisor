@@ -1,0 +1,16 @@
+{# Weekly timetable. lectures: dicts with id, colour 1-5, day 0-4 (Sunday first), start and end in minutes, label. #}
+{% macro week(lectures, first=480, last=900) %}
+<div class="week" style="--rows: {{ (last - first) // 30 }}">
+  <div class="cloth"></div>
+  {% for day in ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"] %}
+  <div class="day" style="grid-column: {{ loop.index + 1 }}">{{ day }}</div>
+  {% endfor %}
+  {% for hour in range(first // 60, last // 60) %}
+  <div class="hour" style="grid-row: {{ (hour * 60 - first) // 30 + 2 }}">{{ hour }}:00</div>
+  {% endfor %}
+  {{ caller() if caller }}
+  {% for l in lectures %}
+  <div class="lecture m{{ l.colour }}" data-id="{{ l.id }}" style="--n: {{ loop.index0 }}; grid-column: {{ l.day + 2 }}; grid-row: {{ (l.start - first) // 30 + 2 }} / {{ (l.end - first) // 30 + 2 }}"><span>{{ l.label }}</span></div>
+  {% endfor %}
+</div>
+{% endmacro %}

@@ -25,6 +25,8 @@ class AppTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertIn('lang="ar" dir="rtl"', html)
         self.assertEqual(html.count("<li>"), 4)
+        self.assertEqual(html.count('class="lecture'), 10)
+        self.assertNotIn("//", html.replace("<!doctype html>", ""))  # nothing loads from outside
         with client.get("/static/style.css") as css:
             self.assertEqual(css.status_code, 200)
 

@@ -1,27 +1,74 @@
 {% extends "base.html" %}
+{% from "_week.html" import week %}
+{# Made-up lecture times with no course names, so nobody mistakes the example for real courses. #}
+{% set example = [
+  {"id": "0-0", "colour": 1, "day": 1, "start": 570, "end": 660, "label": "9:30"},
+  {"id": "0-1", "colour": 1, "day": 3, "start": 570, "end": 660, "label": "9:30"},
+  {"id": "1-0", "colour": 2, "day": 0, "start": 750, "end": 840, "label": "12:30"},
+  {"id": "1-1", "colour": 2, "day": 2, "start": 750, "end": 840, "label": "12:30"},
+  {"id": "2-0", "colour": 3, "day": 1, "start": 660, "end": 750, "label": "11:00"},
+  {"id": "2-1", "colour": 3, "day": 3, "start": 660, "end": 750, "label": "11:00"},
+  {"id": "3-0", "colour": 4, "day": 0, "start": 540, "end": 630, "label": "9:00"},
+  {"id": "3-1", "colour": 4, "day": 2, "start": 540, "end": 630, "label": "9:00"},
+  {"id": "4-0", "colour": 5, "day": 1, "start": 780, "end": 870, "label": "13:00"},
+  {"id": "4-1", "colour": 5, "day": 3, "start": 780, "end": 870, "label": "13:00"},
+] %}
+{% block hero %}
+<section class="hero">
+  <div class="wrap">
+    <div>
+      <h1>جدولك من جملة واحدة</h1>
+      <p class="sentence">بدي أسجل <button type="button" id="hours" aria-pressed="true">15 ساعة</button> هالفصل، وما بدي <button type="button" id="early" aria-pressed="true">محاضرات الساعة 8</button>، <button type="button" id="thursday" aria-pressed="true">والخميس فاضي إذا بتقدر</button></p>
+      <p class="hint" id="hint" hidden>هذا مثال. اضغط على أي طلب لتلغيه، وراقب الجدول.</p>
+    </div>
+    <div class="show">
+      {% call week(example) %}
+      <div class="off on" id="early-off" style="grid-area: 2 / 2 / 4 / -1"></div>
+      <div class="off on" id="thursday-off" style="grid-area: 2 / 6 / -1 / 7">فاضي</div>
+      {% endcall %}
+      <p class="result" id="result" aria-live="polite"><b>5 مواد، 15 ساعة.</b> لا محاضرات تبدأ الساعة 8، والخميس فاضٍ.</p>
+    </div>
+    <div class="start">
+      {% if not g.user %}
+      <a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a>
+      <a href="{{ url_for('auth.login') }}">عندي حساب</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
 {% block content %}
-  <section class="intro">
-    <h1>خطّط لفصلك الدراسي</h1>
-    <p>اكتشف المواد المتاحة لك وقارن بين جداول تراعي شروط الجامعة ووقتك.</p>
-    <strong>المرشد يقترح فقط، والتسجيل يتم عبر نظام الجامعة.</strong>
-  </section>
-  <h2>كيف يعمل المرشد؟</h2>
-  <ol role="list">
-    <li>
-      <h3>تجهيز بيانات الفصل</h3>
-      يرفع مسؤول التسجيل دليل المواد وجدول الشعب لهذا الفصل.
-    </li>
-    <li>
-      <h3>مراجعة خطتك الدراسية</h3>
-      ارفع صورة أو ملف PDF، ثم راجع المواد والعلامات وأكّد صحتها قبل استخدامها.
-    </li>
-    <li>
-      <h3>معرفة ما يمكنك تسجيله</h3>
-      اطّلع على المواد المسموحة وغير المسموحة، مع السبب والمصدر لكل مادة.
-    </li>
-    <li>
-      <h3>اختيار جدولك</h3>
-      اكتب عدد الساعات والأوقات التي تناسبك، وقارن بين ثلاثة جداول على الأكثر.
-    </li>
+<section class="part">
+  <h2>من خطتك إلى جدولك</h2>
+  <ol class="steps">
+    <li><h3>ارفع خطتك</h3><p>ملف PDF أو صورة، كما هي عندك.</p></li>
+    <li><h3>راجع ما قرأناه</h3><p>نسألك عن كل ما لم يتضح، ولا نستخدم شيئًا قبل أن تؤكده.</p></li>
+    <li><h3>اعرف المتاح لك</h3><p>كل مادة مسموحة أو ممنوعة، مع السبب ومصدره في دليل التسجيل.</p></li>
+    <li><h3>اكتب طلبك</h3><p>بالعربية أو الإنجليزية، ونقترح حتى 3 جداول.</p></li>
   </ol>
+</section>
+<section class="part">
+  <h2>تسع قواعد نفحصها قبل أن ترى أي جدول</h2>
+  <dl class="rules">
+    {% for rule, article in [
+      ("نجحت في المتطلب السابق", "المادة 6"),
+      ("المتطلب المتزامن معك أو أنهيته", "المادة 7"),
+      ("لا تتعارض محاضرتان ولو بدقيقة", "المادة 9"),
+      ("الساعات ضمن الحد المسموح لك", "المواد 3 و4 و5"),
+      ("في الشعبة مقعد شاغر", "المادة 10"),
+      ("المادة مطروحة هذا الفصل", "المادة 8"),
+      ("لا تعيد مادة نجحت فيها بعلامة C أو أعلى", "المادة 12"),
+      ("شعبة واحدة لكل مادة", "المادة 10"),
+      ("مادتان صعبتان على الأكثر", "المادة 11"),
+    ] %}
+    <div><dt>{{ rule }}</dt><dd>{{ article }}</dd></div>
+    {% endfor %}
+  </dl>
+</section>
+<section class="part private">
+  <h2>خطتك لك وحدك</h2>
+  <p>لا يراها طالب آخر ولا مسؤول التسجيل، واسمك ورقمك الجامعي لا يصلان إلى أي نموذج ذكاء اصطناعي.</p>
+  <p>المرشد يقترح ويشرح فقط. التسجيل يبقى عبر نظام الجامعة.</p>
+</section>
+<script src="{{ url_for('static', filename='home.js') }}" defer></script>
 {% endblock %}

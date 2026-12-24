@@ -15,3 +15,12 @@ Student data means: name, university number, uploaded plan, grades, GPA, hours, 
 7. **Logs hold no student data**, except the cleaned JSON sent by `ai_client.py`, which stays on the server and is not shown to admins.
 8. **Never commit** API keys, `.env`, databases, uploads or logs. Never paste them into issues, pull requests or chats.
 9. **Tests use made-up students only.** Every page that shows student data needs a test proving that another student and an admin are both refused.
+
+## Design
+
+A timetable is a grid, and so is tatreez cross-stitch: the stitched week is the one bold element, everything else stays quiet.
+
+- Extend `templates/base.html` and use the classes in `static/style.css`: `panel` for forms, `button`, `part` for page sections, `rules` for lists with a source on the side. Use the colour variables, never new hex colours in templates.
+- Show any schedule with the `week` macro in `templates/_week.html`.
+- Arabic first, right to left, Western digits. Check every page at 390px wide, in light and dark mode.
+- Fonts, scripts and images are served from `static/`. Nothing loads from outside.

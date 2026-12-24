@@ -13,6 +13,7 @@
     <input type="password" name="password" autocomplete="{{ 'new' if signup else 'current' }}-password" required>
   </label>
   {% if signup %}
+  <fieldset>
   <p id="privacy">نحفظ اسمك الكامل ورقمك الجامعي فقط لإزالتهما من نصوصك محليًا قبل إرسالها إلى أي نموذج ذكاء اصطناعي.</p>
   <label>الاسم الكامل
     <input name="full_name" autocomplete="name" aria-describedby="privacy" dir="auto" required>
@@ -20,7 +21,9 @@
   <label>الرقم الجامعي
     <input name="university_number" inputmode="numeric" aria-describedby="privacy" dir="ltr" required>
   </label>
+  </fieldset>
   {% endif %}
-  <button>{{ heading }}</button>
+  <button class="button">{{ heading }}</button>
+  <p>{% if signup %}<a href="{{ url_for('auth.login') }}">عندي حساب</a>{% else %}<a href="{{ url_for('auth.signup') }}">أنشئ حسابك</a>{% endif %}</p>
 </form>
 {% endblock %}

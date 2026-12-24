@@ -3,29 +3,29 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#1b2250">
   <title>{% block title %}مرشد التسجيل الذكي{% endblock %}</title>
+  <link rel="icon" href="{{ url_for('static', filename='stitch/star.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <header>
-    <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="currentColor"/>
-      <path d="M6 12 16 7l10 5-10 5zM10 16v5q6 5 12 0v-5M26 12v8" stroke="white" stroke-width="2" stroke-linejoin="round"/>
-    </svg>
-    <a href="{{ url_for('home') }}">مرشد التسجيل الذكي</a>
-    <nav>
-      {% if g.user %}
-      <form method="post" action="{{ url_for('auth.logout') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-        <button>تسجيل الخروج</button>
-      </form>
-      {% else %}
-      <a href="{{ url_for('auth.login') }}">تسجيل الدخول</a>
-      <a href="{{ url_for('auth.signup') }}">حساب جديد</a>
-      {% endif %}
-    </nav>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="{{ url_for('home') }}">مرشد التسجيل</a>
+      <nav>
+        {% if g.user %}
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button>تسجيل الخروج</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}">تسجيل الدخول</a>
+        {% endif %}
+      </nav>
+    </div>
   </header>
-  <main>{% block content %}{% endblock %}</main>
+  {% block hero %}{% endblock %}
+  <div class="band"></div>
+  <main class="wrap">{% block content %}{% endblock %}</main>
 </body>
 </html>
