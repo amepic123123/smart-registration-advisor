@@ -24,3 +24,10 @@ Calm and precise: white space, one deep blue, one typeface, no decoration. Colou
 - Show any schedule with the `week` macro in `templates/_week.html`.
 - Arabic first, right to left, Western digits. Check every page at 390px wide, in light and dark mode.
 - Fonts, scripts and images are served from `static/`. Nothing loads from outside.
+
+## Git: never push to main
+
+- Never commit or push to `main` directly. This covers people and AI agents alike.
+- One branch per issue, named after it, such as `task-5-importer`. Start it from the latest `origin/main`.
+- Run `python3 -m unittest discover`, push the branch, and open a pull request with `Closes #5` in it. Add the `needs review` label.
+- Another person or agent reviews it before it is merged. Never force-push a branch someone else is using.
