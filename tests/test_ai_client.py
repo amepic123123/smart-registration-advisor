@@ -44,6 +44,12 @@ class CleanTest(unittest.TestCase):
             self.assertEqual(clean(text, NAME, NUMBER), text.lower())
         self.assertIn("10:30", clean("بعد 10:30 وقبل 14:00", NAME, NUMBER))
 
+    def test_day_letters_are_not_a_spelled_name(self):
+        self.assertEqual(clean("بدون دوام خميس ح ث خ", "", ""), "بدون دوام خميس (الاحد الثلاثاء الخميس)")
+        for text in ("انا س ح ث خ", "بدي ح ث خ ر", "ر ن ح"):
+            with self.subTest(text=text), self.assertRaises(CannotClean):
+                clean(text, "", "")
+
     def test_nothing_is_sent_when_unsure(self):
         for text, name in (("اسمي ليلى بدي 15 ساعة", NAME), ("My name is Lina, 15 hours", NAME),
                            ("بدي الخميس فاضي", "خميس علي"), ("sara wants 15 hours", NAME), ("15 hours, Al-Khateeb", NAME),
