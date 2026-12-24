@@ -33,7 +33,7 @@ class AuthTests(unittest.TestCase):
             session["old"] = True
         response = self.post("/login?next=https://example.org", username=username,
                              password="example-pass")
-        self.assertEqual(response.location, "/")
+        self.assertEqual(response.location, "/" if username == "staff" else "/plan")
         with self.client.session_transaction() as session:
             self.assertEqual(set(session), {"user_id"})
 
