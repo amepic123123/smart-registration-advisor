@@ -3,7 +3,7 @@ from dataclasses import dataclass
 
 from eligibility import Reason
 from models import Course
-from rules import passed
+from rules import finished_group, outside_major, passed
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,8 @@ def delays(code, failed, standing, catalog) -> tuple[Delay, ...]:
             yield Delay(course, 1, Reason(f"تشترط إنهاء {course.min_completed_hours} ساعة معتمدة، ولن تصلها دون ساعات هذه المادة.", 6))
 
     remaining = [c for c in catalog.values()
-                 if c.code != code and c.code not in standing.in_progress and not passed(standing.grades.get(c.code))]
+                 if c.code != code and c.code not in standing.in_progress and not passed(standing.grades.get(c.code))
+                 and not finished_group(c.code, standing) and not outside_major(c.code, standing)]
     for _ in remaining:  # each round settles at least one more course, and a circular catalog cannot loop forever
         before = dict(found)
         for course in remaining:

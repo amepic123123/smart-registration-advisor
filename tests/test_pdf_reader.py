@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from models import PlanRow
+from models import Group, PlanRow
 from pdf_reader import PDFPlan, read_pdf
 
 
@@ -57,7 +57,7 @@ class PDFTests(unittest.TestCase):
         plan = self.read(course(200, "12345O789", "?", "A+"), course(50, "", "", "W"),
                          course(40, grade=""))
         self.assertEqual(plan, PDFPlan((
-            PlanRow("12345O789", "موجه 12", None, "A+", unclear=("code", "hours", "grade")),
+            PlanRow("12345O789", "موجه 12", None, "A+", unclear=("code", "hours")),
             PlanRow("", "موجه 12", None, "W", unclear=("code", "hours")),
             PlanRow("123456789", "موجه 12", 3, None, unclear=("grade",)),
         ), None, None))
@@ -82,7 +82,7 @@ class PDFTests(unittest.TestCase):
             PlanRow("1234567890", "مختبر الشبكات", 3, None, True),
             PlanRow("3333333333", "إحصاء", 3, None),
             PlanRow("4444444444", "رسم", 1, "A-"),
-        ), 3.21, 25))
+        ), 3.21, 25, lists_all=True))
 
     def test_equivalence_index_is_not_a_repeat(self):
         def linked(code, other):
@@ -100,10 +100,20 @@ class PDFTests(unittest.TestCase):
                          + entry(108, "1234567894", "ناجح", "٠") + entry(120, "1234567895", "د+")
                          + entry(132, "1234567896", "تدرس/د") + entry(144, "1234567897", "معفى/ب"))
         self.assertEqual([(r.grade, r.in_progress, r.unclear) for r in plan.rows], [
-            ("F", True, ()), ("A", False, ()), ("P", False, ()),
+            ("F", True, ()), ("A+", False, ()), ("P", False, ()),
             (None, False, ("grade",)), ("P", False, ()), ("D+", False, ()),
             (None, True, ("grade",)), ("P", False, ("grade",)),
         ])
+
+    def test_parts_of_the_plan(self):
+        def part(y, name, needed, done):
+            words = f"المتطلب: {name} عدد الساعات : {needed} عدد الساعات المقطوعة: {done}".split()
+            return line(y, *((580 - 25*i, word) for i, word in enumerate(words)))
+        def row(y, code):
+            return line(y, (296, code), (132, "٣"), (120, "أ"), (250, "رسم"), (53, "2024"))
+        plan = self.read(part(40, "اختيارية", "٩", "٦") + row(60, "1234567890"),
+                         row(60, "1234567891") + part(80, "المواد الاستدراكية", "0", "6") + row(100, "1234567892"))
+        self.assertEqual(plan.groups, (Group("اختيارية", 9, 6, ("1234567890", "1234567891")),))  # goes on over the page
 
     def test_page_limit_and_no_text(self):
         self.assertEqual(len(self.read(*([course(100)] * 20)).rows), 20)

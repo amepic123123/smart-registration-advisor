@@ -9,12 +9,12 @@ from flask import Blueprint, abort, g, redirect, render_template, request, url_f
 from ai_client import AIUnavailable, NotSent, understand
 from app import get_db
 from auth import student_required, student_row
-from eligibility import decide
+from eligibility import Reason, decide
 from gpa import GRADUATION_HOURS, standing
 from guide import load_guide
 from models import DAYS, WISH_TYPES, PlanRow, request_from_json
 from request_parser import parse_plain
-from rules import can_repeat, on_probation, passed
+from rules import can_repeat, finished_group, on_probation, outside_major, passed
 from solver import build, describe, find_courses, section_times
 from store import current_dataset, load_plan
 from what_if import delays
@@ -49,7 +49,16 @@ def _student():
     dataset, catalog, timetable = data
     g.plan_id = db.execute("SELECT max(id) FROM plans WHERE student_id = ? AND confirmed = 1", (g.user["id"],)).fetchone()[0]
     g.basis = f"{g.plan_id}-{dataset}"  # what the page was built from, checked again before saving
-    return catalog, timetable, standing(plan.rows, catalog, GRADUATION_HOURS)
+    major = frozenset(r.code for r in plan.rows) if plan.lists_all else None
+    return catalog, timetable, replace(standing(plan.rows, catalog, GRADUATION_HOURS), groups=plan.groups, major=major)
+
+
+def _unknown(student):
+    """{code: name} of the student's remaining courses that are offered but missing from the catalog."""
+    catalog, timetable, status = student
+    return {s.course_code: s.name or s.course_code for s in timetable
+            if s.course_code in (status.major or ()) and s.course_code not in catalog and s.course_code not in status.in_progress
+            and status.grades.get(s.course_code) in (None, "W", "I") and not finished_group(s.course_code, status)}
 
 
 def _not_ready():
@@ -65,10 +74,12 @@ def courses():
     catalog, timetable, status = student
     open_now, finished, blocked = [], [], []
     for d in decide(status, catalog, timetable, timetable_names={s.course_code: s.name for s in timetable if s.name}).values():
+        if outside_major(d.course.code, status):
+            continue  # another major's course is noise here
         d = replace(d, reasons=tuple(replace(r, text=_named(r.text, catalog)) for r in d.reasons))
         grade = status.grades.get(d.course.code)
         (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)
-    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished)
+    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished, unknown=_unknown(student))
 
 
 @advice.route("/what-if", methods=["GET", "POST"])
@@ -78,7 +89,7 @@ def what_if():
     if not student:
         return _not_ready()
     catalog, _, status = student
-    choices = sorted((c for c in catalog.values() if not passed(status.grades.get(c.code))),
+    choices = sorted((c for c in catalog.values() if not passed(status.grades.get(c.code)) and not finished_group(c.code, status) and not outside_major(c.code, status)),
                      key=lambda c: c.code not in status.in_progress)
     page = {"choices": choices, "studying": status.in_progress}
     if request.method == "GET":
@@ -155,6 +166,10 @@ def _results(wanted, student):
     catalog, timetable, status = student
     allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
     result = build(wanted, status, catalog, timetable, allowed)
+    unknown = _unknown(student)
+    if unknown and (not result.schedules or result.schedules[0].hours < (wanted.hours or 0)):
+        result = replace(result, reasons=(*result.reasons, Reason(
+            "مواد من خطتك مطروحة هذا الفصل، ولم نقترحها لأن دليل المواد لا يذكر متطلباتها: " + "، ".join(unknown.values()) + ".", None)))
     return result, [_card(s, catalog) for s in result.schedules]
 
 

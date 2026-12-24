@@ -13,6 +13,7 @@ def row(code, grade=None, hours=3, in_progress=False, unclear=()):
 class GpaTest(unittest.TestCase):
     def test_grade_scale_matches_article_15(self):
         expected = {
+            "A+": 4.0,  # not in the guide, but printed on real plans
             "A": 4.0, "A-": 3.7, "B+": 3.3, "B": 3.0, "B-": 2.7,
             "C+": 2.3, "C": 2.0, "C-": 1.7, "D+": 1.3, "D": 1.0, "F": 0.0,
         }
@@ -25,7 +26,7 @@ class GpaTest(unittest.TestCase):
                 self.assertIsNone(grade_points(grade))
 
     def test_unknown_grades_are_rejected(self):
-        for bad in ("A+", "D-", "E", "?", "", "b", " B ", 4.0):
+        for bad in ("A++", "D-", "E", "?", "", "b", " B ", 4.0):
             with self.subTest(grade=bad), self.assertRaises(ValueError):
                 grade_points(bad)
             with self.subTest(row_grade=bad), self.assertRaises(ValueError):

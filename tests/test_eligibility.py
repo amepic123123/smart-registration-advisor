@@ -2,7 +2,7 @@ import unittest
 from dataclasses import replace
 
 from eligibility import decide
-from models import Course, Meeting, Section, Standing
+from models import Course, Group, Meeting, Section, Standing
 from tests.samples import COURSES, SECTIONS
 
 
@@ -53,14 +53,17 @@ class EligibilityTests(unittest.TestCase):
             self.assertNotIn(10, self.articles(choice))
 
     def test_hours_and_completed_group(self):
-        catalog = dict(COURSES, TST104=replace(COURSES["TST104"], min_completed_hours=90, requirement="اختياري"))
+        catalog = dict(COURSES, TST104=replace(COURSES["TST104"], min_completed_hours=90))
         decision = decide(Standing({}, completed_hours=89), catalog, SECTIONS)["TST104"]
         self.assertFalse(decision.allowed)
         self.assertIn(6, self.articles(decision))
-        for totals, allowed in (((6, 6), False), ((9, 6), False), ((5, 6), True), ((6, None), True)):
-            decision = decide(Standing({}, completed_hours=90), catalog, SECTIONS, {"اختياري": totals})["TST104"]
+        for done, codes, allowed in ((6, ("TST104",), False), (9, ("TST104",), False), (5, ("TST104",), True), (6, ("TST101",), True)):
+            standing = Standing({}, completed_hours=90, groups=(Group("اختياري الجامعة", 6, done, codes),))
+            decision = decide(standing, catalog, SECTIONS)["TST104"]
             self.assertEqual(decision.allowed, allowed)
-            self.assertEqual(17 in self.articles(decision), not allowed)
+            self.assertEqual(any("اختياري الجامعة" in r.text for r in decision.reasons), not allowed)
+        retake = replace(standing, grades={"TST104": "F"}, groups=(Group("اختياري الجامعة", 6, 6, ("TST104",)),))
+        self.assertTrue(decide(retake, catalog, SECTIONS)["TST104"].allowed)  # the F still hurts the average
 
     def test_other_number_is_never_an_offer(self):
         course = Course("P1", "مشروع التخرج (2)", 3, 2)

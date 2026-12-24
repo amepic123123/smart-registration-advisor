@@ -106,14 +106,14 @@ class MatcherTests(unittest.TestCase):
         self.assertEqual(apply_answers(matches, answers), (ROW, ROW))
 
     def test_marks_and_bad_answers(self):
-        for mark in ("A+", "أ+", "?"):
+        for mark in ("E", "أ+", "?"):
             matches = match([replace(ROW, grade=mark)], CAT)
             q, = matches[0].questions
             self.assertEqual(q.field, "grade")
             self.assertTrue(set(GRADES) <= set(q.options))
             self.assertRaises(ValueError, apply_answers, matches, {(0, "grade"): mark})
             self.assertEqual(apply_answers(matches, {(0, "grade"): "B"}), (ROW,))
-        for mark in ("P", "W", "I", None):
+        for mark in ("A+", "P", "W", "I", None):
             self.assertFalse(match([replace(ROW, grade=mark)], CAT)[0].questions)
         raw = replace(ROW, hours=1, unclear=("hours",))
         for bad in (True, -1, 7, "3.5", ""):

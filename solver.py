@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import combinations, islice
 
 from models import DAYS, Schedule, WISH_TYPES, parse_time
-from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, check, corequisites, hard_courses, hour_limit, meetings_clash,
+from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_groups, check, corequisites, hard_courses, finished_group, hour_limit, meetings_clash, outside_major,
                    on_probation, passed)
 
 DEFAULT_HOURS = 15
@@ -125,7 +125,7 @@ class _Search:
                 return
             self.step()
             if missing == 0:
-                if required <= set(chosen):
+                if required <= set(chosen) and not beyond_groups(chosen, self.standing, self.catalog):
                     sample = [options[code][0] for code in chosen]
                     if not any(True for rule in (corequisites, hard_courses) for _ in rule(sections=sample, standing=self.standing, catalog=self.catalog)):
                         found.append(chosen)
@@ -234,7 +234,8 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
         alone = [v for v in check([section], standing, catalog, [section]) if v.rule in ("R1", "R5", "R6", "R7")]
         if alone:
             refused.setdefault(section.course_code, alone[0])
-        elif section.course_code not in standing.in_progress and (courses is None or section.course_code in courses):
+        elif (section.course_code not in standing.in_progress and not outside_major(section.course_code, standing)
+              and not finished_group(section.course_code, standing)) and (courses is None or section.course_code in courses):
             allowed.append(section)
 
     required, ignored = set(), []
@@ -252,10 +253,12 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
             name = catalog[codes[0]].name
             if codes[0] in standing.in_progress:
                 problem = Reason(f"{name}: تدرسها الآن.")
+            elif outside_major(codes[0], standing):
+                problem = Reason(f"{name}: ليست في خطة تخصصك.")
             elif broken:
                 problem = Reason(f"{name}: {broken.message}.", broken.article)
             elif any(s.course_code == codes[0] for s in timetable):
-                problem = Reason(f"{name}: أنهيت الساعات المطلوبة من مجموعتها.", 17)
+                problem = Reason(f"{name}: أنهيت الساعات المطلوبة من قسمها في خطتك.")
             else:
                 problem = Reason(f"{name}: غير مطروحة في الجدول الدراسي لهذا الفصل.", 8)
         if problem:

@@ -6,12 +6,16 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
-from models import PlanRow
+from models import Group, PlanRow
 
 _LIMIT = 10 * 1024 * 1024
 _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "01234567890123456789.",
                         "\u200e\u200f\u202a\u202b\u202c\u202d\u202e")
-_GRADES = set("A A- B+ B B- C+ C C- D+ D F W I P".split())
+_GRADES = set("A+ A A- B+ B B- C+ C C- D+ D F W I P".split())
+
+
+# "المتطلب: <part of the plan> عدد الساعات: <needed> عدد الساعات المقطوعة: <completed>"
+_GROUP = re.compile(r"المتطلب\s*:?\s*(\D{3,80}?)\s*عدد الساعات\D*(\d{1,3})\D+(\d{1,3})\b")
 
 
 class NoText(ValueError):
@@ -23,6 +27,8 @@ class PDFPlan:
     rows: tuple[PlanRow, ...]
     printed_gpa: float | None
     printed_hours: int | None
+    groups: tuple[Group, ...] = ()
+    lists_all: bool = False  # the two-column report also lists the courses not taken yet
 
 
 def _lines(page):
@@ -120,8 +126,6 @@ def _report_grade(mark):
     if mark[0] in "+-":
         mark = mark[1:] + mark[0]
     grade = _symbol(mark)
-    if grade == "A+":
-        grade = "A"  # these reports go up to A+, the guide's scale (article 15) ends at A = 4.0
     return grade, False, grade not in _GRADES
 
 
@@ -184,8 +188,9 @@ def _parse(xml):
         raise ValueError("يتجاوز الملف 20 صفحة.")
     rows = []
     equivalents = set()
+    groups, codes = [], []
     gpa = hours = None
-    has_text = False
+    has_text = lists_all = False
     for page in pages:
         try:
             lines = list(_lines(page))
@@ -194,11 +199,18 @@ def _parse(xml):
         in_table = False
         for i, (y, line) in enumerate(lines):
             has_text = True
+            text = " ".join(_logical(t) for _, t in reversed(line))
+            if text.startswith("المتطلب"):
+                codes, part = [], _GROUP.match(text)
+                if part and int(part[2]):  # remedial courses need 0 hours
+                    groups.append((part[1], int(part[2]), int(part[3]), codes))
+                continue
             following = lines[i+1][1] if i+1 < len(lines) and lines[i+1][0] - y <= 10 else ()
             pair = list(_report_rows(line, following, equivalents, in_table))
             if pair:
-                in_table = True
+                in_table = lists_all = True
                 rows.extend(pair)
+                codes.extend(row.code for row in pair)
                 continue
             row = _course(line)
             if row:
@@ -215,7 +227,7 @@ def _parse(xml):
                     hours = int(number)
     if not has_text:
         raise NoText("لا يوجد نص في الملف. استخدم قارئ الصور.")
-    return PDFPlan(tuple(rows), gpa, hours)
+    return PDFPlan(tuple(rows), gpa, hours, tuple(Group(*g[:3], tuple(g[3])) for g in groups if g[3]), lists_all)
 
 
 def read_pdf(path) -> PDFPlan:

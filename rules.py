@@ -7,7 +7,7 @@ HARD = 4  # difficulty 4 or 5
 MIN_HOURS, MAX_HOURS, PROBATION_HOURS, OVERLOAD_HOURS, OVERLOAD_GPA = 12, 18, 12, 21, 3.0
 
 
-GRADES = ("F", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A")  # article 15, lowest first
+GRADES = ("F", "D", "D+", "C-", "C", "C+", "B-", "B", "B+", "A-", "A", "A+")  # article 15, lowest first
 
 
 def passed(grade):
@@ -90,6 +90,29 @@ def one_section(sections, **_):
     codes = [s.course_code for s in sections]
     for code in sorted({c for c in codes if codes.count(c) > 1}):
         yield Violation("R8", 10, (code,), f"أكثر من شعبة للمادة {code}")
+
+
+def outside_major(code, standing):
+    return standing.major is not None and code not in standing.major
+
+
+def finished_group(code, standing):
+    """The finished part of the plan this untaken course belongs to, or None when it can still count."""
+    groups = [g for g in standing.groups if code in g.codes]
+    if groups and standing.grades.get(code) in (None, "W", "I") and all(g.completed >= g.hours for g in groups):
+        return groups[0]
+
+
+def beyond_groups(codes, standing, catalog):
+    """Does one of these courses add nothing to the plan, because the others already fill its parts?"""
+    for code in codes:
+        groups = [g for g in standing.groups if code in g.codes]
+        if (groups and standing.grades.get(code) in (None, "W", "I")  # a retake improves the average instead
+                and not any(code in catalog[c].corequisites for c in codes)  # a lab goes with its lecture
+                and all(g.completed + sum(catalog[c].hours for c in codes if c != code and c in g.codes
+                                          and not passed(standing.grades.get(c))) >= g.hours for g in groups)):
+            return True
+    return False
 
 
 def hard_courses(sections, standing, catalog, **_):

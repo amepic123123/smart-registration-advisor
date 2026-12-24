@@ -96,7 +96,7 @@ class ImageTests(unittest.TestCase):
                 values[1] = ("123456788", 98)
             if field == 1:
                 values[1] = ("مادة", 42)
-            values[2] = (("123", "فتى", "9", "A+", "bad")[field], 99)
+            values[2] = (("123", "فتى", "9", "E", "bad")[field], 99)
             return values
 
         recognize.side_effect = fake
@@ -106,7 +106,7 @@ class ImageTests(unittest.TestCase):
         self.assertEqual(result, PDFPlan((
             PlanRow("123456789", "مادة", 3, "B+"),
             PlanRow("123456789", "مادة", 3, "B+", unclear=("code", "name")),
-            PlanRow("123", "فتى", 9, "A+", unclear=("code", "name", "hours", "grade", "term")),
+            PlanRow("123", "فتى", 9, "E", unclear=("code", "name", "hours", "grade", "term")),
         ), None, 9))
 
     @patch("ocr_reader._pass")
