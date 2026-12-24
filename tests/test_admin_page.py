@@ -202,7 +202,11 @@ class AdminUploadTests(unittest.TestCase):
         self.assertIn("يسبقها: مادة بديلة 1", page)
         self.assertIn("الأحد، الثلاثاء 10:00 - 11:30، B1، المقاعد: 25", page)
         self.assertIn("B2، ممتلئة", page)
-        self.assertIn("TST999", page.split("ليست في دليل المواد (1)")[1])
+        extra = page.split("مواد في الجدول الدراسي فقط (1)")[1]  # no difficulty and not in the catalog, still listed
+        self.assertIn("مادة أخرى", extra)
+        self.assertIn("الساعات: 3", extra)
+        self.upload(("c.csv", "code,name,credits\nTST901,مادة بلا صعوبة,3\n"))
+        self.assertIn("الصعوبة: غير محددة", self.client.get("/admin/courses").text.split("مادة بلا صعوبة")[1])
         self.assertNotIn("student1", page)
         self.assertNotIn("اسم سري للطالب", page)
 

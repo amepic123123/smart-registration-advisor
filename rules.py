@@ -93,7 +93,7 @@ def one_section(sections, **_):
 
 
 def hard_courses(sections, standing, catalog, **_):
-    hard = tuple(sorted({s.course_code for s in sections if catalog[s.course_code].difficulty >= HARD}))
+    hard = tuple(sorted({s.course_code for s in sections if (catalog[s.course_code].difficulty or 0) >= HARD}))
     limit = 1 if on_probation(standing) else 2
     if len(hard) > limit:
         yield Violation("R9", 11, hard, f"عدد المواد الصعبة {len(hard)} والحد المسموح لك {limit}")

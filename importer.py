@@ -9,7 +9,7 @@ from models import Course, Meeting, Section, parse_time
 MAX_BYTES = 10 * 1024 * 1024
 MAX_ERRORS = 50
 
-CATALOG_REQUIRED = frozenset({"code", "name", "credits", "difficulty"})
+CATALOG_REQUIRED = frozenset({"code", "name", "credits"})
 TIMETABLE_REQUIRED = frozenset({"code", "section", "days", "start", "end"})
 _TIMETABLE_ONLY = frozenset({"section", "days", "start", "end"})
 _CATALOG_ONLY = frozenset({"difficulty", "prerequisites", "corequisites"})
@@ -137,8 +137,8 @@ def file_kind(source) -> str:
     """"catalog" or "timetable", told apart by the column names and never by the file name."""
     headers = set(_open_csv(source)[0])
     timetable, catalog = len(headers & _TIMETABLE_ONLY), len(headers & _CATALOG_ONLY)
-    if not timetable and not catalog:
-        raise DataError("لم نعرف نوع الملف. دليل المواد فيه عمود difficulty، والجدول الدراسي فيه أعمدة section وdays وstart وend.")
+    if not timetable and not catalog and not CATALOG_REQUIRED <= headers:
+        raise DataError("لم نعرف نوع الملف. دليل المواد فيه أعمدة code وname وcredits، والجدول الدراسي فيه أعمدة section وdays وstart وend.")
     return "timetable" if timetable > catalog else "catalog"
 
 
@@ -181,9 +181,10 @@ def parse_catalog(source) -> dict[str, Course]:
             _add_error(errors, f"السطر {line_no}: عدد الساعات (credits) غير صالح: {_short(row['credits'])!r}.")
             row_ok = False
 
-        difficulty = _parse_int(row["difficulty"])
-        if difficulty is None or not 1 <= difficulty <= 5:
-            _add_error(errors, f"السطر {line_no}: درجة الصعوبة (difficulty) يجب أن تكون بين 1 و5: {_short(row['difficulty'])!r}.")
+        written = row.get("difficulty", "")
+        difficulty = _parse_int(written)
+        if written and (difficulty is None or not 1 <= difficulty <= 5):
+            _add_error(errors, f"السطر {line_no}: درجة الصعوبة (difficulty) يجب أن تكون بين 1 و5: {_short(written)!r}.")
             row_ok = False
 
         prereqs = []
@@ -267,6 +268,7 @@ def parse_timetable_with_names(source) -> tuple[tuple[Section, ...], dict[str, s
             _add_error(errors, f"السطر {line_no}: الشعبة {number} للمادة {code} مكررة في الجدول.")
             row_ok = False
 
+        credits = None
         if "credits" in row and row["credits"]:
             credits = _parse_int(row["credits"])
             if credits is None:
@@ -326,7 +328,7 @@ def parse_timetable_with_names(source) -> tuple[tuple[Section, ...], dict[str, s
 
         if row_ok:
             seen_sections.add((code, number))
-            sections.append(Section(code, number, meetings, room, seats))
+            sections.append(Section(code, number, meetings, room, seats, name, credits))
             if name and code not in names:
                 names[code] = name
 

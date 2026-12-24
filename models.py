@@ -10,7 +10,7 @@ class Course:
     code: str
     name: str
     hours: int
-    difficulty: int  # 1 to 5
+    difficulty: int | None  # 1 to 5, None = the file does not say
     prerequisites: tuple[str, ...] = ()
     corequisites: tuple[str, ...] = ()
     min_completed_hours: int = 0  # "90CH" in the prerequisites column
@@ -31,6 +31,8 @@ class Section:
     meetings: tuple[Meeting, ...] = ()  # empty for training or projects: clashes with nothing
     room: str = ""
     seats: int | None = None  # None = unknown, 0 = full
+    name: str = ""  # as printed in the timetable, which also lists courses the catalog lacks
+    hours: int | None = None
 
 
 @dataclass(frozen=True)

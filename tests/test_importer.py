@@ -4,6 +4,7 @@ from tempfile import TemporaryDirectory
 
 from importer import (
     DataError,
+    file_kind,
     load_catalog,
     load_timetable,
     load_timetable_with_names,
@@ -41,12 +42,19 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual(catalog["TST102"], Course("TST102", "برمجة تجريبية", 3, 4, ("TST101",), ("TST103",)))
         self.assertEqual(catalog["TST104"], Course("TST104", "مشروع تجريبي", 3, 3, min_completed_hours=90))
 
+    def test_difficulty_may_be_missing_but_not_wrong(self):
+        for text in ("code,name,credits\nTST1,مادة,3\n", "code,name,credits,difficulty\nTST1,مادة,3,\n"):
+            self.assertEqual(file_kind(text), "catalog")
+            self.assertIsNone(parse_catalog(text)["TST1"].difficulty)
+        for wrong in ("0", "6", "x"):
+            self.assertRaises(DataError, parse_catalog, f"code,name,credits,difficulty\nTST1,مادة,3,{wrong}\n")
+
     def test_parse_made_up_timetable_and_names(self):
         sections, names = parse_timetable_with_names(SAMPLE_TIMETABLE)
         self.assertEqual(len(sections), 5)
         self.assertEqual(
             sections[0],
-            Section("TST101", "1", (Meeting("sunday", 480, 540), Meeting("tuesday", 480, 540), Meeting("thursday", 480, 540)), "A1", 15),
+            Section("TST101", "1", (Meeting("sunday", 480, 540), Meeting("tuesday", 480, 540), Meeting("thursday", 480, 540)), "A1", 15, "مقدمة تجريبية", 3),
         )
         # Late evening 21:00 and seats=0 (full)
         self.assertEqual(sections[1].seats, 0)
@@ -55,7 +63,7 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual(sections[2].meetings, (Meeting("saturday", 600, 690),))
         self.assertIsNone(sections[2].seats)
         # Timeless section kept with empty meetings
-        self.assertEqual(sections[3], Section("TST104", "1", (), "", None))
+        self.assertEqual(sections[3], Section("TST104", "1", (), "", None, sections[3].name, sections[3].hours))
         # Extra course not in catalog and credits=0 allowed
         self.assertEqual(sections[4].course_code, "EXTRA99")
         self.assertEqual(names["EXTRA99"], "مادة خارج الدليل")

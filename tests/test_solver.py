@@ -47,6 +47,13 @@ class SolverTest(unittest.TestCase):
         self.assertFalse(any(m.day == "thursday" for m in self.meetings(result)))
         self.assertEqual(result.reasons, ())
 
+    def test_unknown_difficulty_is_said_and_not_guessed(self):
+        catalog = {**CATALOG, "T5": replace(CATALOG["T5"], difficulty=None)}
+        for plain, unrated in zip(self.ask().schedules, build(SARA, NEW, catalog, TIMETABLE).schedules, strict=True):
+            self.assertEqual(plain.sections, unrated.sections)
+            uses = any(s.course_code == "T5" for s in plain.sections)
+            self.assertEqual(any("لا يحدد صعوبة الكتابة" in n for n in unrated.notes), uses)
+
     def test_same_request_same_result_in_any_order(self):
         self.assertEqual(self.ask(), build(SARA, NEW, dict(reversed(CATALOG.items())), TIMETABLE[::-1]))
 
