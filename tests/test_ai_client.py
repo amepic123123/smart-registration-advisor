@@ -49,7 +49,8 @@ class CleanTest(unittest.TestCase):
                            ("بدي الخميس فاضي", "خميس علي"), ("sara wants 15 hours", NAME), ("15 hours, Al-Khateeb", NAME),
                            ("ahmed 15", NAME), ("سارة 15 ساعة", "Sara Khatib"), ("محمد 15 ساعة", "Mohammad Ali"), ("انا لولو بدي 15", NAME),
                            ("I'm Lulu, 15 hours", NAME), ("sara @ uni.example", NAME), ("sara at gmail dot com", NAME),
-                           ("+962 79 123 4567 بدي 15", NAME), ("(079) 123,45,67", NAME), ("a" * 1000, NAME), ("079:12:34:56:7", NAME), ("ا" * 1001, NAME)):
+                           ("+962 79 123 4567 بدي 15", NAME), ("(079) 123,45,67", NAME), ("a" * 1000, NAME), ("079:12:34:56:7", NAME), ("SaraAhmadAlKhatib 15 hours", NAME), ("sarakhatib 15", NAME),
+                           ("phone 079 12:34 567", NAME), ("student [at] uni [dot] edu", NAME), ("student (at) uni", NAME), ("ا" * 1001, NAME)):
             with self.subTest(text=text[:20]), self.assertRaises(CannotClean):
                 clean(text, name, NUMBER)
 
@@ -103,6 +104,7 @@ class AskTest(unittest.TestCase):
         articles = {9: "لا يجوز للطالب تسجيل شعبتين تتعارض مواعيد محاضراتهما كلياً أو جزئياً."}
         ask = lambda: find_quote(self.db, "هل يجوز التعارض؟", NAME, NUMBER, articles)
         for reply in ({"found": True, "article": 9, "quote": "يجوز التعارض بإذن العميد."}, {"found": True, "article": 8, "quote": articles[9]},
+                      {"found": True, "article": 9, "quote": articles[9].removeprefix("لا ")}, {"found": True, "article": True, "quote": articles[9]},
                       {"found": True, "article": 9, "quote": ""}, {"found": True, "article": None, "quote": None}, {"found": "yes"}):
             with self.subTest(reply=reply), self.reply(answer(reply)), self.assertRaises(AIUnavailable):
                 ask()
