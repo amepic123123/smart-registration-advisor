@@ -34,6 +34,7 @@ def _load_key(path):
 
 def create_app(config=None):
     from auth import auth
+    from guide_page import guide_bp
 
     config = config or {}
     app = Flask(__name__, instance_path=config.get("INSTANCE_PATH"))
@@ -46,6 +47,7 @@ def create_app(config=None):
         app.secret_key = _load_key(instance / "secret_key")
 
     app.register_blueprint(auth, cli_group=None)
+    app.register_blueprint(guide_bp)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
         get_db().executescript(schema.read())

@@ -13,6 +13,9 @@
       <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='mark.svg') }}" width="32" height="32" alt="">مرشد التسجيل</a>
       <nav>
         {% if g.user %}
+        {% if g.user.role == 'student' %}
+        <a href="{{ url_for('guide.ask') }}">اسأل الدليل</a>
+        {% endif %}
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <button>تسجيل الخروج</button>
