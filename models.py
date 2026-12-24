@@ -44,6 +44,15 @@ class PlanRow:
 
 
 @dataclass(frozen=True)
+class Standing:
+    """What the rules need to know about a student, from the confirmed plan only."""
+    grades: dict[str, str]  # course code to the grade that counts after repeats
+    gpa: float | None = None
+    on_probation: bool = False
+    in_progress: frozenset[str] = frozenset()
+
+
+@dataclass(frozen=True)
 class Wish:
     type: str  # one of WISH_TYPES
     value: str

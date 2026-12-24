@@ -1,0 +1,108 @@
+"""The nine schedule rules. Every schedule passes check() before a student sees it."""
+import re
+from itertools import combinations
+
+from models import Violation
+
+HARD = 4  # difficulty 4 or 5
+MIN_HOURS, MAX_HOURS, PROBATION_HOURS, OVERLOAD_HOURS, OVERLOAD_GPA = 12, 18, 12, 21, 3.0
+
+
+def _rank(grade):
+    match = re.fullmatch(r"([ABCDF])([+-]?)", grade)
+    if not match:
+        raise ValueError(f"unknown grade: {grade!r}")
+    return "FDCBA".index(match[1]) * 3 + {"-": -1, "": 0, "+": 1}[match[2]]
+
+
+def passed(grade):
+    return grade not in (None, "W", "I") and _rank(grade) >= _rank("D")
+
+
+def can_repeat(grade):
+    return not passed(grade) or _rank(grade) < _rank("C")
+
+
+def overlaps(a, b):
+    return any(x.day == y.day and x.start < y.end and y.start < x.end for x in a.meetings for y in b.meetings)
+
+
+def prerequisites(sections, standing, catalog, **_):
+    # A prerequisite in progress is allowed on condition of passing; eligibility.py tells the student.
+    for s in sections:
+        for code in catalog[s.course_code].prerequisites:
+            if not passed(standing.grades.get(code)) and code not in standing.in_progress:
+                yield Violation("R1", 6, (s.course_code, code), f"المادة {s.course_code} تتطلب النجاح في {code} أولاً")
+
+
+def corequisites(sections, standing, catalog, **_):
+    chosen = {s.course_code for s in sections}
+    for s in sections:
+        for code in catalog[s.course_code].corequisites:
+            if code not in chosen and not passed(standing.grades.get(code)):
+                yield Violation("R2", 7, (s.course_code, code), f"المادة {s.course_code} تحتاج {code} قبلها أو معها")
+
+
+def conflicts(sections, **_):
+    for a, b in combinations(sections, 2):
+        if a.course_code != b.course_code and overlaps(a, b):
+            yield Violation("R3", 9, (a.course_code, b.course_code), f"تعارض في الوقت بين {a.course_code} و{b.course_code}")
+
+
+def hour_limit(standing, advisor_approved=False):
+    if standing.on_probation:
+        return PROBATION_HOURS
+    if advisor_approved and standing.gpa is not None and standing.gpa >= OVERLOAD_GPA:
+        return OVERLOAD_HOURS
+    return MAX_HOURS
+
+
+def credit_hours(sections, standing, catalog, advisor_approved, **_):
+    hours, limit = sum(catalog[s.course_code].hours for s in sections), hour_limit(standing, advisor_approved)
+    codes = tuple(s.course_code for s in sections)
+    if hours < MIN_HOURS:
+        yield Violation("R4", 3, codes, f"مجموع الساعات {hours} أقل من الحد الأدنى {MIN_HOURS}")
+    if hours > limit:
+        article = 4 if standing.on_probation else 5
+        yield Violation("R4", article, codes, f"مجموع الساعات {hours} أكثر من الحد المسموح لك {limit}")
+
+
+def seats(sections, **_):
+    for s in sections:
+        if s.seats is not None and s.seats <= 0:
+            yield Violation("R5", 10, (s.course_code,), f"الشعبة {s.number} من {s.course_code} ممتلئة")
+
+
+def repeats(sections, standing, **_):
+    for s in sections:
+        grade = standing.grades.get(s.course_code)
+        if not can_repeat(grade):
+            yield Violation("R7", 12, (s.course_code,), f"نجحت في {s.course_code} بعلامة {grade} ولا يمكن إعادتها")
+
+
+def one_section(sections, **_):
+    codes = [s.course_code for s in sections]
+    for code in sorted({c for c in codes if codes.count(c) > 1}):
+        yield Violation("R8", 10, (code,), f"أكثر من شعبة للمادة {code}")
+
+
+def hard_courses(sections, standing, catalog, **_):
+    hard = tuple(sorted({s.course_code for s in sections if catalog[s.course_code].difficulty >= HARD}))
+    limit = 1 if standing.on_probation else 2
+    if len(hard) > limit:
+        yield Violation("R9", 11, hard, f"عدد المواد الصعبة {len(hard)} والحد المسموح لك {limit}")
+
+
+RULES = (prerequisites, corequisites, conflicts, credit_hours, seats, repeats, one_section, hard_courses)
+
+
+def check(sections, standing, catalog, timetable, advisor_approved=False):
+    """Return every broken rule, or an empty list when the schedule is allowed."""
+    real = set(timetable)
+    # R6 first: a section that is not in the timetable, or not in the catalog, is not checked further.
+    broken = [Violation("R6", 8, (s.course_code,), f"الشعبة {s.number} من {s.course_code} غير مطروحة هذا الفصل")
+              for s in sections if s not in real or s.course_code not in catalog]
+    known = [s for s in sections if s.course_code in catalog]
+    for rule in RULES:
+        broken += rule(sections=known, standing=standing, catalog=catalog, advisor_approved=advisor_approved)
+    return broken
