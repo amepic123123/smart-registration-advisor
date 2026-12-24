@@ -216,6 +216,78 @@ class AdvisorReviewTests(unittest.TestCase):
         self.assertEqual(self.client.post(f"{schedule_url}/share", data={}).status_code, 400)
         self.assertEqual(self.client.post(f"{schedule_url}/unshare", data={}).status_code, 400)
 
+    def test_admin_can_add_advisors_without_seeing_students(self):
+        # Student and advisor cannot open or post to /admin/advisors.
+        for uid in (1, 4):
+            self.as_user(uid)
+            self.assertEqual(self.client.get("/admin/advisors").status_code, 404)
+            self.assertEqual(self.post("/admin/advisors", username="reyad", password="example-pass").status_code, 404)
+
+        # Admin sees advisor list only (no students, no names, no numbers) and creates reyad.
+        self.as_user(3)
+        page = self.client.get("/admin/advisors")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("union_adv", page.text)
+        for private in ("student1", "student2", "سارة التجريبية", "202699123"):
+            self.assertNotIn(private, page.text)
+
+        # Empty fields rejected cleanly.
+        bad = self.post("/admin/advisors", username="  ", password="").text
+        self.assertIn('role="alert"', bad)
+
+        # Create advisor "reyad".
+        created = self.post("/admin/advisors", username="reyad", password="reyad-demo-pass").text
+        self.assertIn('data-rafeeq="happy"', created)
+        self.assertIn("reyad", created)
+
+        # Colliding with a student username produces the exact same error as colliding with an advisor.
+        dup_adv = self.post("/admin/advisors", username="reyad", password="x").text
+        dup_student = self.post("/admin/advisors", username="student1", password="x").text
+        self.assertEqual(dup_adv, dup_student)
+        self.assertIn("تعذّر إنشاء الحساب", dup_student)
+
+        # Missing CSRF on /admin/advisors returns 400.
+        self.assertEqual(self.client.post("/admin/advisors", data={"username": "x", "password": "y"}).status_code, 400)
+
+        # Newly created advisor "reyad" can log in and lands on /advisor.
+        self.client.post("/logout", data={"csrf_token": "t"})
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.client.get("/login").text)[1]
+        res = self.client.post("/login", data={"username": "reyad", "password": "reyad-demo-pass", "csrf_token": token})
+        self.assertEqual(res.location, "/advisor")
+        self.assertEqual(self.client.get("/advisor").status_code, 200)
+
+    def test_existing_database_migrates_for_advisor_role(self):
+        import sqlite3
+        from pathlib import Path
+
+        with TemporaryDirectory() as old_dir:
+            db_path = Path(old_dir) / "advisor.sqlite3"
+            conn = sqlite3.connect(db_path)
+            conn.executescript(
+                "CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, "
+                "password_hash TEXT NOT NULL, role TEXT NOT NULL CHECK (role IN ('student', 'admin')));"
+                "CREATE TABLE datasets (id INTEGER PRIMARY KEY, catalog TEXT NOT NULL, timetable TEXT NOT NULL);"
+                "CREATE TABLE plans (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES users(id), "
+                "dataset_id INTEGER NOT NULL REFERENCES datasets(id), data TEXT NOT NULL, "
+                "confirmed INTEGER NOT NULL DEFAULT 0 CHECK (confirmed IN (0, 1)), UNIQUE (student_id, id));"
+                "CREATE TABLE schedules (id INTEGER PRIMARY KEY, student_id INTEGER NOT NULL REFERENCES users(id), "
+                "plan_id INTEGER NOT NULL, data TEXT NOT NULL, "
+                "FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id));"
+                "INSERT INTO users VALUES (1, 'old_student', 'x', 'student');"
+                "INSERT INTO datasets VALUES (1, '[]', '[]');"
+                "INSERT INTO plans VALUES (1, 1, 1, '{}', 1);"
+                "INSERT INTO schedules VALUES (1, 1, 1, '{\"hours\":15,\"days\":3,\"lectures\":[],\"rows\":[],\"notes\":[]}');"
+            )
+            conn.commit()
+            conn.close()
+
+            migrated_app = create_app({"TESTING": True, "INSTANCE_PATH": old_dir})
+            with migrated_app.app_context(), get_db() as db:
+                db.execute("INSERT INTO users (username, password_hash, role) VALUES ('reyad', 'x', 'advisor')")
+                db.execute("INSERT INTO reviews (student_id, schedule_id, hours, overload, status, note) VALUES (1, 1, 15, 0, 'pending', '')")
+                self.assertEqual(db.execute("SELECT username FROM users WHERE id = 1").fetchone()[0], "old_student")
+                self.assertEqual(db.execute("SELECT role FROM users WHERE username = 'reyad'").fetchone()[0], "advisor")
+
 
 if __name__ == "__main__":
     unittest.main()

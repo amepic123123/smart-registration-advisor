@@ -39,6 +39,29 @@ def _load_key(path):
     return key
 
 
+def _migrate_advisor_schema(db):
+    """Upgrade an existing SQLite DB created before the advisor role was added."""
+    users_sql = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").fetchone()
+    if users_sql and "'advisor'" not in (users_sql["sql"] or ""):
+        db.execute("PRAGMA foreign_keys = OFF")
+        try:
+            with db:
+                db.execute(
+                    "CREATE TABLE users_new ("
+                    "id INTEGER PRIMARY KEY, "
+                    "username TEXT NOT NULL UNIQUE, "
+                    "password_hash TEXT NOT NULL, "
+                    "role TEXT NOT NULL CHECK (role IN ('student', 'admin', 'advisor'))"
+                    ")"
+                )
+                db.execute("INSERT INTO users_new (id, username, password_hash, role) SELECT id, username, password_hash, role FROM users")
+                db.execute("DROP TABLE users")
+                db.execute("ALTER TABLE users_new RENAME TO users")
+        finally:
+            db.execute("PRAGMA foreign_keys = ON")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS schedules_student_id_id ON schedules(student_id, id)")
+
+
 def create_app(config=None):
     from advice import advice
     from admin_page import admin_bp
@@ -65,7 +88,9 @@ def create_app(config=None):
     app.register_blueprint(admin_bp)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
-        get_db().executescript(schema.read())
+        db = get_db()
+        db.executescript(schema.read())
+        _migrate_advisor_schema(db)
 
     @app.errorhandler(HTTPException)
     def problem(error):
