@@ -119,6 +119,11 @@ class ImageTests(unittest.TestCase):
         self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows], [(None, ("grade",))] * 3)
         marks[:] = [("D", 99), ("D", 99), ("C", 99)]
         self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows], [(None, ("grade",))] * 3)
+        # Even when Latin looks certain, clear Arabic symbols win, and only the unclear cell is asked about.
+        marks[:] = [("A", 99)] * 3
+        with patch("ocr_reader.read_symbol", side_effect=["D", None, "F"]):
+            self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows],
+                             [("D", ()), (None, ("grade",)), ("F", ())])
 
     @patch("ocr_reader._pass")
     def test_manual_selection(self, recognize):
