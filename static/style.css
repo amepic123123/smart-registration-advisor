@@ -191,3 +191,15 @@ td { color: var(--soft); }
   .top nav { gap: .75rem; }
   .plan .button { width: 100%; }
 }
+
+/* Ask the guide */
+.panel-wide { max-width: 42rem; }
+.panel .lead { margin-bottom: 1.5rem; }
+label textarea { min-height: 6.5rem; resize: vertical; }
+.guide-result { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.guide-result h2 { margin-bottom: 1rem; font-size: 1.25rem; }
+.guide-quote {
+  margin: 0 0 1rem; padding: 1rem 1.25rem; border-inline-start: 3px solid var(--accent);
+  border-radius: 4px; background: var(--tray); color: var(--ink); font-size: 1.0625rem;
+}
+.guide-source { color: var(--soft); font-size: .9375rem; }

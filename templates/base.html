@@ -27,7 +27,7 @@
     </div>
     {% if g.user and g.user.role == 'student' %}
     <nav class="wrap pages" aria-label="صفحاتي">
-      {% for page, label in [("plans.upload", "خطتي"), ("advice.courses", "المتاح لي"), ("advice.schedule", "جدولي")] %}
+      {% for page, label in [("plans.upload", "خطتي"), ("advice.courses", "المتاح لي"), ("advice.schedule", "جدولي"), ("guide.ask", "اسأل الدليل")] %}
       <a href="{{ url_for(page) }}"{% if request.path.startswith(url_for(page)) %} aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </nav>

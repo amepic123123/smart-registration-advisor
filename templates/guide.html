@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}اسأل دليل التسجيل | مرشد التسجيل الذكي{% endblock %}
+{% block content %}
+<section class="panel panel-wide">
+  <h1>اسأل دليل التسجيل</h1>
+  <p class="lead">اكتب سؤالك بالعربية أو الإنجليزية. يعرض المرشد نصًا حرفيًا من دليل التسجيل مع رقم المادة، وإن لم يوجد نص يوضح ذلك.</p>
+  <form method="post" action="{{ url_for('guide.ask') }}">
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>سؤالك عن قواعد التسجيل
+      <textarea name="question" rows="3" dir="auto" maxlength="{{ max_length }}" required>{{ question }}</textarea>
+    </label>
+    <button class="button">ابحث في الدليل</button>
+  </form>
+
+  {% if result %}
+  <section class="guide-result" aria-live="polite">
+    <h2>المادة {{ result.article.number }}: {{ result.article.title }}</h2>
+    <blockquote class="guide-quote" dir="rtl">{{ result.quote }}</blockquote>
+    <p class="guide-source">
+      المصدر: دليل التسجيل — المادة {{ result.article.number }}{% if result.article.page %}، صفحة {{ result.article.page }}{% endif %} (نص حرفي من الدليل).
+    </p>
+  </section>
+  {% elif not_found %}
+  <section class="guide-result" aria-live="polite">
+    <h2>لا يوجد نص مطابق في الدليل</h2>
+    <p role="alert">{{ no_match_message }}</p>
+  </section>
+  {% endif %}
+</section>
+{% endblock %}

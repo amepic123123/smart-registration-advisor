@@ -36,6 +36,7 @@ def create_app(config=None):
     from advice import advice
     from auth import auth
     from plans import plans
+    from guide_page import guide_bp
 
     config = config or {}
     app = Flask(__name__, instance_path=config.get("INSTANCE_PATH"))
@@ -50,6 +51,7 @@ def create_app(config=None):
     app.register_blueprint(plans)
     app.register_blueprint(auth, cli_group=None)
     app.register_blueprint(advice)
+    app.register_blueprint(guide_bp)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
         get_db().executescript(schema.read())
