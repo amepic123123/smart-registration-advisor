@@ -6,7 +6,7 @@ from functools import lru_cache
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
-from ai_client import AIUnavailable, understand
+from ai_client import AIUnavailable, NotSent, understand
 from app import get_db
 from auth import student_required, student_row
 from eligibility import decide
@@ -41,10 +41,13 @@ def _named(text, catalog):
 
 def _student():
     """(catalog, timetable, standing) of the logged-in student, or None before a plan is confirmed."""
-    data, plan = current_dataset(get_db()), load_plan(get_db(), g.user["id"])
+    db = get_db()
+    data, plan = current_dataset(db), load_plan(db, g.user["id"])
     if not data or not plan:
         return None
-    _, catalog, timetable = data
+    dataset, catalog, timetable = data
+    g.plan_id = db.execute("SELECT max(id) FROM plans WHERE student_id = ? AND confirmed = 1", (g.user["id"],)).fetchone()[0]
+    g.basis = f"{g.plan_id}-{dataset}"  # what the page was built from, checked again before saving
     return catalog, timetable, standing(plan.rows, catalog, GRADUATION_HOURS)
 
 
@@ -68,14 +71,17 @@ def courses():
 
 
 def _understand(text, catalog):
-    """Return (request, whether ChatGPT helped). Plain code takes over whenever the text cannot be sent."""
+    """Return (request, "ai", "kept" or "failed"). Plain code takes over whenever ChatGPT cannot help."""
+    used = "kept"
     who = get_db().execute("SELECT full_name, university_number FROM student_identity WHERE student_id = ?", (g.user["id"],)).fetchone()
     try:
         if who:
-            return understand(get_db(), text, who["full_name"], who["university_number"], tuple(catalog)), True
-    except AIUnavailable:
+            return understand(get_db(), text, who["full_name"], who["university_number"], tuple(catalog)), "ai"
+    except NotSent:
         pass
-    return parse_plain(text), False
+    except AIUnavailable:
+        used = "failed"
+    return parse_plain(text), used
 
 
 def _form_request():
@@ -138,8 +144,8 @@ def schedule():
     text = request.form.get("text", "").strip()
     if not text or len(text) > MAX_TEXT:
         return render_template("build.html", step="ask", text=text[:MAX_TEXT], error=f"اكتب طلبك في {MAX_TEXT} حرف كحد أقصى.")
-    wanted, helped = _understand(text, student[0])
-    return render_template("build.html", step="confirm", text=text, wanted=wanted, rows=_wish_rows(wanted, student[0]), helped=helped)
+    wanted, used = _understand(text, student[0])
+    return render_template("build.html", step="confirm", text=text, wanted=wanted, rows=_wish_rows(wanted, student[0]), used=used)
 
 
 @advice.post("/schedule/results")
@@ -157,18 +163,20 @@ def results():
 @advice.post("/schedules")
 @student_required
 def save():
-    student = _student()
-    if not student:
-        return _not_ready()
-    wanted = _form_request()
-    # Built again here, so only a schedule that passed every rule can be saved.
-    card = next((c for c in _results(wanted, student)[1] if c["key"] == request.form.get("key")), None)
-    if card is None or (wanted.hours and card["hours"] != wanted.hours and request.form.get("agreed") != str(card["hours"])):
-        abort(400)
-    db = get_db()
+    wanted, db = _form_request(), get_db()
     with db:
-        saved = db.execute("INSERT INTO schedules (student_id, plan_id, data) SELECT ?, max(id), ? FROM plans WHERE student_id = ? AND confirmed = 1",
-                           (g.user["id"], json.dumps(card, ensure_ascii=False), g.user["id"]))
+        db.execute("BEGIN IMMEDIATE")  # the plan and the timetable cannot change until the schedule is saved
+        student = _student()
+        if not student:
+            return _not_ready()
+        if request.form.get("basis") != g.basis:
+            return render_template("build.html", step="ask", error="تغيّرت خطتك أو جدول الفصل بعد عرض الجداول. اكتب طلبك من جديد لنبنيها على آخر نسخة."), 409
+        # Built again here, so only a schedule that passed every rule can be saved.
+        card = next((c for c in _results(wanted, student)[1] if c["key"] == request.form.get("key")), None)
+        if card is None or request.form.get("agreed") != str(card["hours"]):
+            abort(400)
+        saved = db.execute("INSERT INTO schedules (student_id, plan_id, data) VALUES (?, ?, ?)",
+                           (g.user["id"], g.plan_id, json.dumps(card, ensure_ascii=False)))
     return redirect(url_for("advice.saved", schedule_id=saved.lastrowid))
 
 

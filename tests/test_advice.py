@@ -5,7 +5,7 @@ import unittest
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from ai_client import AIUnavailable
+from ai_client import AIUnavailable, NotSent
 from app import create_app, get_db
 from models import Course, Meeting, PlanRow, Section, Wish, Request
 from pdf_reader import PDFPlan
@@ -34,7 +34,7 @@ class AdviceTests(unittest.TestCase):
                 db.execute("INSERT INTO users VALUES (?, ?, 'x', ?)", (user, f"user{user}", role))
             db.execute("INSERT INTO student_identity VALUES (1, 'طالب تجريبي', '00123')")
         # No test may reach a real model.
-        self.ai = patch("advice.understand", side_effect=AIUnavailable("off")).start()
+        self.ai = patch("advice.understand", side_effect=NotSent("off")).start()
         self.addCleanup(patch.stopall)
         self.user(1)
 
@@ -55,6 +55,12 @@ class AdviceTests(unittest.TestCase):
     def post(self, path, **fields):
         return self.client.post(path, data=dict(fields, csrf_token="t"))
 
+    def save(self, page, **fields):
+        """Press the first save button of a results page."""
+        form = page.split('action="/schedules"')[1].split("</form>")[0]
+        shown = dict(re.findall(r'name="(hours|key|basis|agreed)" value="([^"]*)"', form))
+        return self.post("/schedules", **{k: v for k, v in {**shown, **fields}.items() if v is not None})
+
     def results(self, **fields):
         return self.post("/schedule/results", **{"hours": "15", **fields})
 
@@ -67,8 +73,7 @@ class AdviceTests(unittest.TestCase):
 
     def test_pages_are_for_the_student_only(self):
         self.plan()
-        key = re.search(r'name="key" value="([^"]+)"', self.results().text)[1]
-        saved = self.post("/schedules", hours="15", key=key)
+        saved = self.save(self.results().text)
         self.assertEqual(self.client.get(saved.location).status_code, 200)
         self.user(2)
         self.assertEqual(self.client.get(saved.location).status_code, 404)
@@ -106,9 +111,26 @@ class AdviceTests(unittest.TestCase):
         page = self.results().text
         self.assertIn("لا يمكن تسجيل 15 ساعة", page)
         self.assertIn("أوافق على 12 ساعة وأحفظ الجدول", page)
-        key = re.search(r'name="key" value="([^"]+)"', page)[1]
-        self.assertEqual(self.post("/schedules", hours="15", key=key).status_code, 400)
-        self.assertEqual(self.post("/schedules", hours="15", key=key, agreed="12").status_code, 302)
+        for hours in ("15", ""):
+            self.assertEqual(self.save(page, hours=hours, agreed=None).status_code, 400)
+        self.assertEqual(self.save(page).status_code, 302)
+
+    def test_a_changed_plan_or_timetable_is_never_saved_unseen(self):
+        self.plan()
+        page = self.results().text
+        self.plan(SECTIONS[1:] + (Section("TST1", "1", (Meeting("sunday", 720, 780),), "A1"),))
+        refused = self.save(page)
+        self.assertEqual(refused.status_code, 409)
+        self.assertIn("تغيّرت خطتك أو جدول الفصل", refused.text)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM schedules").fetchone()[0], 0)
+
+    def test_the_page_is_honest_about_what_was_sent(self):
+        self.plan()
+        self.ai.side_effect = AIUnavailable("ValueError")
+        page = self.post("/schedule", text=SARA).text
+        self.assertIn("أرسلنا النص بعد حذف اسمك ورقمك", page)
+        self.assertNotIn("ولم نرسله", page)
 
     def test_rules_cannot_be_changed_by_the_request(self):
         self.plan()
@@ -121,7 +143,7 @@ class AdviceTests(unittest.TestCase):
         for bad in ({"type": "ignore_rules", "value": "x", "kind": "condition"}, {"hours": "-1"}, {"hours": "9999"}, {"type": "day_off"},
                     {"type": "not_after", "value": "99:99", "kind": "condition"}):
             self.assertEqual(self.results(**bad).status_code, 400, bad)
-        self.assertEqual(self.post("/schedules", hours="15", key="TST6:1|TST8:1").status_code, 400)
+        self.assertEqual(self.save(self.results().text, key="TST6:1|TST8:1", agreed="6").status_code, 400)
 
     def test_model_reply_and_typed_text_are_shown_as_text(self):
         self.plan()
@@ -135,8 +157,7 @@ class AdviceTests(unittest.TestCase):
 
     def test_saved_schedule_holds_no_identity(self):
         self.plan()
-        key = re.search(r'name="key" value="([^"]+)"', self.results().text)[1]
-        page = self.client.get(self.post("/schedules", hours="15", key=key).location).text
+        page = self.client.get(self.save(self.results().text).location).text
         self.assertIn("حفظنا جدولك: 15 ساعة", page)
         with self.app.app_context():
             data = get_db().execute("SELECT data FROM schedules").fetchone()[0]

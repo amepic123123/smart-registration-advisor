@@ -39,7 +39,7 @@
   </fieldset>
   {% endfor %}
   <button class="button">{{ "حدّث الجداول" if step == "results" else "صحيح، ابنِ الجداول" }}</button>
-  {% if step == "confirm" %}<p>{{ "ساعدنا نموذج لغوي في فهم النص بعد حذف اسمك ورقمك منه. لم نرسل خطتك ولا علاماتك." if helped else "فهمنا النص داخل خادمنا، ولم نرسله إلى أي نموذج ذكاء اصطناعي." }}</p>
+  {% if step == "confirm" %}<p>{{ "ساعدنا نموذج لغوي في فهم النص بعد حذف اسمك ورقمك منه. لم نرسل خطتك ولا علاماتك." if used == "ai" else "أرسلنا النص بعد حذف اسمك ورقمك منه، لكن النموذج اللغوي لم يعطنا ردًا صالحًا، ففهمناه داخل خادمنا." if used == "failed" else "فهمنا النص داخل خادمنا، ولم نرسله إلى أي نموذج ذكاء اصطناعي." }}</p>
   {% else %}<p><a href="{{ url_for('advice.schedule') }}">اكتب طلبًا جديدًا</a></p>{% endif %}
 </form>
 {% endif %}
@@ -68,7 +68,8 @@
   <form method="post" action="{{ url_for('advice.save') }}">
     {{ carry(wanted) }}
     <input type="hidden" name="key" value="{{ card.key }}">
-    {% if fewer %}<input type="hidden" name="agreed" value="{{ card.hours }}">{% endif %}
+    <input type="hidden" name="basis" value="{{ g.basis }}">
+    <input type="hidden" name="agreed" value="{{ card.hours }}">
     <button class="button">{{ "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
   </form>
 </section>

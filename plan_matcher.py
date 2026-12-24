@@ -118,6 +118,8 @@ def match(rows, catalog) -> tuple[Match, ...]:
         if (not common and any(c.hours != row.hours for c in choices)
                 and not any(q.field == "hours" for q in questions)):
             questions.append(Question(i, "hours", "كم ساعة للمادة التي اخترتها؟"))
+        if common:
+            row = replace(row, code=common[0].code)  # rules compare exact codes, so "tst1" must not hide a pass in "TST1"
         results.append(Match(row, course, tuple(questions), choices))
     return tuple(results)
 

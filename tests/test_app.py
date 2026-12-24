@@ -1,10 +1,11 @@
+import os
 import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from app import create_app, get_db
+from app import create_app, get_db, load_env
 
 
 class AppTests(unittest.TestCase):
@@ -13,6 +14,13 @@ class AppTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.instance = Path(directory.name) / "instance"
         self.config = {"TESTING": True, "INSTANCE_PATH": str(self.instance)}
+
+    def test_env_file(self):
+        path = self.instance.parent / "keys"
+        path.write_text("# note=1\n\n=x\nMADE_UP_KEY = a=b \nMADE_UP_SET=new\n")
+        with patch.dict("os.environ", MADE_UP_SET="old"):
+            load_env(path)
+            self.assertEqual((os.environ["MADE_UP_KEY"], os.environ["MADE_UP_SET"]), ("a=b", "old"))
 
     def test_home_and_environment_key(self):
         with patch.dict("os.environ", SECRET_KEY="test-environment-value"):

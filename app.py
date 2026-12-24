@@ -66,7 +66,7 @@ def load_env(path=Path(__file__).with_name(".env")):
     if path.exists():
         for line in path.read_text().splitlines():
             key, found, value = line.partition("=")
-            if found and not key.lstrip().startswith("#"):
+            if found and key.strip() and not key.lstrip().startswith("#"):
                 os.environ.setdefault(key.strip(), value.strip())
 
 

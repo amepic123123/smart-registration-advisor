@@ -17,7 +17,11 @@ class AIUnavailable(Exception):
     """No usable answer. The caller uses its plain-code path instead."""
 
 
-class CannotClean(AIUnavailable):
+class NotSent(AIUnavailable):
+    """The text never left our server."""
+
+
+class CannotClean(NotSent):
     """The text may still identify the student, so nothing was sent."""
 
 
@@ -159,7 +163,7 @@ def _ask(db, instructions, data, name, schema, check):
         return check(json.loads(saved[0]))
     api_key = os.environ.get("OPENAI_API_KEY")
     if not api_key:
-        raise AIUnavailable("no API key")
+        raise NotSent("no API key")
     call = urllib.request.Request(URL, sent.encode(), {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(call, timeout=12) as response:

@@ -18,6 +18,8 @@ class MatcherTests(unittest.TestCase):
         row = PlanRow("TST1", "مادة تجريبية", 3, "B", unclear=("name", "grade"))
         found = match((row,), {"TST1": course})
         self.assertEqual([q.field for q in found[0].questions], ["grade"])
+        lower, = match((replace(row, code="tst1", unclear=("code",)),), {"TST1": course})
+        self.assertEqual(apply_answers([lower], {})[0].code, "TST1")
         self.assertEqual(apply_answers(found, {(0, "grade"): "B"})[0].unclear, ())
         other = match((replace(row, name="مادة أخرى"),), {"TST1": course})
         self.assertIn("name", [q.field for q in other[0].questions])
@@ -27,7 +29,7 @@ class MatcherTests(unittest.TestCase):
         results = match([original, ROW], CAT)
         self.assertEqual([m.course for m in results], [A, A])
         self.assertFalse(any(m.questions for m in results))
-        self.assertEqual(apply_answers(results, {}), (original, ROW))
+        self.assertEqual(apply_answers(results, {}), (replace(original, code=ROW.code), ROW))  # the name stays as read
 
     def test_suggestions_require_confirmation(self):
         for row in (replace(ROW, code="2O104"), replace(ROW, code="2104"), replace(ROW, code="2?0104"),
