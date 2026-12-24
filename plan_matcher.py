@@ -43,9 +43,9 @@ def _words(text):
 
 
 def _same_words(a, b):
-    """One name holds every word of the other."""
-    a, b = _words(a), _words(b)
-    return bool(a and b) and (a <= b or b <= a)
+    """One name holds every word of the other. A long word may differ by one letter, a number never."""
+    a, b = sorted((_words(a), _words(b)), key=len)
+    return bool(a) and all(w in b or len(w) >= 5 and any(_near(w, other) for other in b) for w in a)
 
 
 def _code(text):
@@ -108,8 +108,9 @@ def match(rows, catalog) -> tuple[Match, ...]:
         code, name = _code(row.code), _key(row.name)
         by_code = [c for c in catalog.values() if code and _code(c.code) == code]
         by_name = [c for c in catalog.values() if name and _key(c.name) == name]
-        if len(by_code) == 1 and not by_name and by_code[0].hours == row.hours and not {"code", "name"} & set(row.unclear):
-            if _same_words(row.name, by_code[0].name):  # same number and hours, and only the wording differs
+        if len(by_code) == 1 and by_code[0] not in by_name and by_code[0].hours == row.hours and not {"code", "name"} & set(row.unclear):
+            # When another course has this very name, only an equal set of words settles it.
+            if (_words(row.name) == _words(by_code[0].name) if by_name else _same_words(row.name, by_code[0].name)):  # same number and hours, and only the wording differs
                 row, by_name = replace(row, name=by_code[0].name), by_code
         common = [c for c in by_code if c in by_name]
         choices = tuple(by_code + [c for c in by_name if c not in by_code])

@@ -84,6 +84,18 @@ class MatcherTests(unittest.TestCase):
             self.assertEqual(match([row], CAT)[0].questions[0].field, "course")
         self.assertEqual(match([replace(ROW, name=B.name, grade=None)], CAT)[0].questions, ())  # not taken yet
 
+    def test_one_letter_or_a_second_number_is_no_question(self):
+        catalog = {c.code: c for c in (
+            Course("40101", "اللغة العربية / امتحان المستوى (استدراكي)", 3, 2), Course("40201", "الجبر الخطي", 3, 2),
+            Course("40301", "جبر خطي", 3, 2), Course("40401", "برمجة كينونية 1", 3, 2), Course("40402", "برمجة كينونية 2", 3, 2))}
+        def ask(code, name):
+            return match([PlanRow(code, name, 3, "B")], catalog)[0].questions
+        self.assertFalse(ask("40101", "لغة عربية / استدراكية"))
+        self.assertFalse(ask("40201", "جبر خطي"))  # another course has this name, but number, hours and words all agree
+        self.assertTrue(ask("40401", "برمجة كينونية 2"))
+        self.assertTrue(ask("40401", "برمجة كينونية 3"))
+        self.assertTrue(ask("40101", "لغة فرنسية / استدراكية"))
+
     def test_outside_stays_outside(self):
         outside = PlanRow("2O104", "مقدمة في الإحصا", 3, "P")
         result, = match([outside], CAT)
