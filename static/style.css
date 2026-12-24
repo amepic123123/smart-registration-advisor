@@ -166,3 +166,13 @@ label textarea:focus-visible { border-color: var(--accent); outline-width: 2px; 
   border-radius: 4px; background: var(--tray); color: var(--ink); font-size: 1.0625rem;
 }
 .guide-source { color: var(--soft); font-size: .9375rem; }
+
+/* Admin upload */
+.admin-status { margin-bottom: 1.5rem; padding: .85rem 1.1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--tray); }
+.admin-status p { color: var(--ink); }
+.admin-status .admin-success { color: var(--accent); font-weight: 600; }
+.admin-errors { margin-bottom: 1.5rem; padding: 1rem 1.25rem; border: 1px solid var(--alert); border-radius: 8px; background: var(--surface); color: var(--alert); }
+.admin-errors h2 { font-size: 1.0625rem; margin-bottom: .75rem; }
+.admin-errors h3 { font-size: .9375rem; margin: .75rem 0 .35rem; }
+.admin-errors ul { margin: 0; padding-inline-start: 1.25rem; font-weight: 400; }
+.admin-errors li { margin-bottom: .25rem; }

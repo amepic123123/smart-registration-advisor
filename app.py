@@ -33,6 +33,7 @@ def _load_key(path):
 
 
 def create_app(config=None):
+    from admin_page import admin_bp
     from auth import auth
     from guide_page import guide_bp
 
@@ -48,6 +49,7 @@ def create_app(config=None):
 
     app.register_blueprint(auth, cli_group=None)
     app.register_blueprint(guide_bp)
+    app.register_blueprint(admin_bp)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
         get_db().executescript(schema.read())

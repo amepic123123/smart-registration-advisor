@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}رفع بيانات الجامعة | مرشد التسجيل الذكي{% endblock %}
+{% block content %}
+<section class="panel panel-wide">
+  <h1>رفع بيانات الجامعة</h1>
+  <p class="lead">ارفع ملف دليل المواد وملف الجدول الدراسي بصيغة CSV. لا تُستبدل البيانات الحالية إلا بعد التحقق من صحة الملفات الجديدة بالكامل.</p>
+
+  <section class="admin-status" aria-live="polite">
+    {% if saved and summary %}
+    <p class="admin-success">تم اعتماد البيانات الجديدة بنجاح: {{ summary.courses }} مادة و{{ summary.sections }} شعبة.</p>
+    {% elif summary %}
+    <p>البيانات المعتمدة حالياً: {{ summary.courses }} مادة و{{ summary.sections }} شعبة.</p>
+    {% else %}
+    <p>لا توجد بيانات مرفوعة بعد. ارفع الملفين معاً في المرة الأولى.</p>
+    {% endif %}
+  </section>
+
+  {% if errors or catalog_errors or timetable_errors %}
+  <section class="admin-errors" role="alert">
+    <h2>لم تُستبدل البيانات لوجود أخطاء في الملفات</h2>
+    {% if errors %}
+    <ul>
+      {% for msg in errors %}<li>{{ msg }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if catalog_errors %}
+    <h3>أخطاء دليل المواد (catalog)</h3>
+    <ul>
+      {% for msg in catalog_errors %}<li>{{ msg }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+    {% if timetable_errors %}
+    <h3>أخطاء الجدول الدراسي (timetable)</h3>
+    <ul>
+      {% for msg in timetable_errors %}<li>{{ msg }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </section>
+  {% endif %}
+
+  <form method="post" action="{{ url_for('admin.upload') }}" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>دليل المواد (CSV)
+      <input type="file" name="catalog" accept=".csv,text/csv">
+    </label>
+    <label>الجدول الدراسي (CSV)
+      <input type="file" name="timetable" accept=".csv,text/csv">
+    </label>
+    <button class="button">التحقق ورفع البيانات</button>
+  </form>
+</section>
+{% endblock %}

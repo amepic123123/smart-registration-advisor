@@ -15,6 +15,8 @@
         {% if g.user %}
         {% if g.user.role == 'student' %}
         <a href="{{ url_for('guide.ask') }}">اسأل الدليل</a>
+        {% elif g.user.role == 'admin' %}
+        <a href="{{ url_for('admin.upload') }}">رفع البيانات</a>
         {% endif %}
         <form method="post" action="{{ url_for('auth.logout') }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

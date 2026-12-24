@@ -24,8 +24,8 @@ _DAY_MAP = {
     "fri": "friday", "friday": "friday", "جمعه": "friday", "الجمعه": "friday",
     "sat": "saturday", "saturday": "saturday", "سبت": "saturday", "السبت": "saturday",
 }
-_INT = re.compile(r"[0-9]+")
-_CH = re.compile(r"([0-9]+)\s*ch", re.IGNORECASE)
+_INT = re.compile(r"\d{1,6}")
+_CH = re.compile(r"(\d+)\s*ch", re.IGNORECASE)
 _SPLIT = re.compile(r"[|;,]")
 
 
@@ -114,6 +114,10 @@ def _add_error(errors, message):
         errors.append(message)
 
 
+def _short(value):
+    return value if len(value) <= 40 else value[:37] + "..."
+
+
 def _parse_int(value):
     if not _INT.fullmatch(value):
         return None
@@ -165,12 +169,12 @@ def parse_catalog(source) -> dict[str, Course]:
 
         hours = _parse_int(row["credits"])
         if hours is None or not 1 <= hours <= 12:
-            _add_error(errors, f"السطر {line_no}: عدد الساعات (credits) غير صالح: {row['credits']!r}.")
+            _add_error(errors, f"السطر {line_no}: عدد الساعات (credits) غير صالح: {_short(row['credits'])!r}.")
             row_ok = False
 
         difficulty = _parse_int(row["difficulty"])
         if difficulty is None or not 1 <= difficulty <= 5:
-            _add_error(errors, f"السطر {line_no}: درجة الصعوبة (difficulty) يجب أن تكون بين 1 و5: {row['difficulty']!r}.")
+            _add_error(errors, f"السطر {line_no}: درجة الصعوبة (difficulty) يجب أن تكون بين 1 و5: {_short(row['difficulty'])!r}.")
             row_ok = False
 
         prereqs = []
@@ -178,9 +182,9 @@ def parse_catalog(source) -> dict[str, Course]:
         for token in _split_list(row.get("prerequisites", "")):
             ch_match = _CH.fullmatch(token)
             if ch_match:
-                needed = int(ch_match[1])
+                needed = int(ch_match[1]) if len(ch_match[1]) <= 4 else 0
                 if needed < 1:
-                    _add_error(errors, f"السطر {line_no}: متطلب الساعات المنجزة غير صالح: {token!r}.")
+                    _add_error(errors, f"السطر {line_no}: متطلب الساعات المنجزة غير صالح: {_short(token)!r}.")
                     row_ok = False
                 else:
                     min_hours = max(min_hours, needed)
@@ -257,7 +261,7 @@ def parse_timetable_with_names(source) -> tuple[tuple[Section, ...], dict[str, s
         if "credits" in row and row["credits"]:
             credits = _parse_int(row["credits"])
             if credits is None:
-                _add_error(errors, f"السطر {line_no}: عدد الساعات (credits) غير صالح: {row['credits']!r}.")
+                _add_error(errors, f"السطر {line_no}: عدد الساعات (credits) غير صالح: {_short(row['credits'])!r}.")
                 row_ok = False
 
         days_raw, start_raw, end_raw = row["days"], row["start"], row["end"]
@@ -305,7 +309,7 @@ def parse_timetable_with_names(source) -> tuple[tuple[Section, ...], dict[str, s
         if "seats" in row and row["seats"]:
             seats = _parse_int(row["seats"])
             if seats is None:
-                _add_error(errors, f"السطر {line_no}: عدد المقاعد (seats) غير صالح: {row['seats']!r}.")
+                _add_error(errors, f"السطر {line_no}: عدد المقاعد (seats) غير صالح: {_short(row['seats'])!r}.")
                 row_ok = False
 
         room = row.get("room", "")
