@@ -87,15 +87,24 @@ def read_symbol(cell):
         return None
     sign, letter = "", 0
     if len(firm) == 2:
-        signs = [(s, 1-i) for i in (0, 1) if (s := _sign(image, firm[i], firm[1-i]))]
+        signs = [(s, 1-i) for i in (0, 1) if (s := _sign(image, firm[i], firm[1-i]))
+                 and s == _sign(image, faint[i], faint[1-i])]  # a thin + can lose its upright
         if len(signs) != 1:
             return None
         sign, letter = signs[0]
-    vector = _vector(shape(image.crop(faint[letter])))
+    glyph = image.crop(faint[letter])
+    # Thin or blurred strokes must give the same letter when drawn darker.
+    found = {_letter(glyph), _letter(glyph.point(lambda v: max(0, 2*v - 255)))}
+    best = found.pop()
+    return best + sign if best and not found else None
+
+
+def _letter(glyph):
+    vector = _vector(shape(glyph))
     if not vector:
         return None
     scores = dict.fromkeys(LETTERS, -1.0)
     for name, known in _shapes():
         scores[name] = max(scores[name], sum(a*b for a, b in zip(vector, known)))
     second, best = sorted(scores, key=scores.get)[-2:]
-    return best + sign if scores[best] >= _SCORE and scores[best]-scores[second] >= _MARGIN else None
+    return best if scores[best] >= _SCORE and scores[best]-scores[second] >= _MARGIN else None

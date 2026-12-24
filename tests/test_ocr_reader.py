@@ -124,6 +124,10 @@ class ImageTests(unittest.TestCase):
         with patch("ocr_reader.read_symbol", side_effect=["D", None, "F"]):
             self.assertEqual([(r.grade, r.unclear) for r in read_image(self.path).rows],
                              [("D", ()), (None, ("grade",)), ("F", ())])
+        # One هـ among Latin marks.
+        marks[:] = [("D", 99), ("A", 99), ("A", 99)]
+        with patch("ocr_reader.read_symbol", side_effect=["F", None, None]):
+            self.assertEqual([r.unclear for r in read_image(self.path).rows], [("grade",), (), ()])
 
     @patch("ocr_reader._pass")
     def test_manual_selection(self, recognize):
