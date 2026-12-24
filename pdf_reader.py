@@ -30,6 +30,9 @@ class PDFPlan:
     groups: tuple[Group, ...] = ()
     lists_all: bool = False  # the two-column report also lists the courses not taken yet
     equivalents: tuple[tuple[str, str], ...] = ()  # (printed number, the number under "مك"): one course, two numbers
+    is_tree: bool = False  # marked visual prerequisite tree: GPA-free, asks for university requirements
+    uni_answered: bool = True  # False until the student confirms university compulsory/elective progress
+    student_gpa: float | None = None  # optional GPA supplied by the student for a GPA-free tree plan
 
 
 def _lines(page):

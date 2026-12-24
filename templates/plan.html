@@ -16,7 +16,7 @@
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if available %}
     {% if latest %}<details class="fold"{{ " open" if error }}><summary>ارفع خطة بديلة</summary>{% endif %}
-    <p>ارفع خطتك وراجع المواد والعلامات. لن نستخدمها قبل تأكيدك.</p>
+    <p>ارفع ملف PDF، أو صورة جدول العلامات، أو صورة شجرة خطتك بعد وضع علامة على ما أنهيته. لن نستخدمها قبل تأكيدك.</p>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>ملف الخطة
