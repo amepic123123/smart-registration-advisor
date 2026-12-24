@@ -14,18 +14,28 @@ _CHAPTER_RE = re.compile(r"^##\s+(.+?)\s*$")
 _ARTICLE_RE = re.compile(r"^###\s+الماد[ةه]\s+([0-9٠-٩۰-۹]+)\s*(?:[:\-—]\s*(.+?))?\s*$")
 _TOKEN_RE = re.compile(r"[a-z][+-]|[0-9]+(?:\.[0-9]+)?|[a-z0-9]+|[\u0621-\u064a]+")
 _GRADE_CONTEXT_RE = re.compile(r"\b(?:تقدير|علامه|علامات|اشاره|رمز|grade|grades|mark)\b")
+_NUMERIC_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
 _STOP_WORDS = frozenset({
-    # Arabic function words and question words
-    "في", "من", "علي", "الي", "عن", "مع", "او", "و", "ان", "لا", "لم", "لن",
-    "ما", "هو", "هي", "هم", "هن", "هذا", "هذه", "ذلك", "تلك", "التي", "الذي",
-    "الذين", "كل", "بين", "قد", "هل", "كيف", "متي", "اين", "وين", "شو", "ايش",
-    "كم", "اذا", "لو", "كان", "يكون", "تكون", "عند", "لدي", "حتي", "فقط", "اي",
-    "ايضا", "كما", "اما", "لكن", "بل", "ثم", "انا", "انت", "نحن", "اليه", "فيها",
-    "فيه", "منها", "منه", "عليها", "عليه", "له", "لها", "لهم", "به", "بها",
-    "يتم", "تتم", "تم", "هنا", "هناك", "بشكل", "وفق", "حسب",
+    # Arabic function words, question words, prepositions, and dialect modals
+    "في", "من", "علي", "الي", "عن", "مع", "او", "و", "ب", "ل", "ف", "ك",
+    "ان", "لا", "لم", "لن", "ما", "هو", "هي", "هم", "هن", "هذا", "هذه",
+    "ذلك", "تلك", "التي", "الذي", "الذين", "اللي", "كل", "بين", "قد",
+    "هل", "كيف", "متي", "اين", "وين", "شو", "ايش", "مين", "ليش", "قديش",
+    "كم", "اذا", "لو", "كان", "يكون", "تكون", "عند", "عندي", "عندك", "عنده",
+    "لدي", "حتي", "فقط", "اي", "ايه", "ايضا", "كما", "اما", "لكن", "بل", "ثم",
+    "انا", "انت", "انتي", "نحن", "هيك", "هاد", "هاذ", "هاي", "هذي",
+    "لي", "لك", "له", "لها", "لهم", "لنا", "لكم",
+    "بي", "بك", "به", "بها", "بهم", "بنا",
+    "مني", "منك", "منه", "منها", "منهم",
+    "عني", "عنك", "عنه", "عنها", "عنهم",
+    "معي", "معك", "معه", "معها",
+    "عليه", "عليها", "عليهم", "اليه", "اليها", "فيه", "فيها", "فيك",
+    "يتم", "تتم", "تم", "هنا", "هناك", "بشكل", "وفق", "حسب", "سمحت",
     "الاتي", "يلي", "نفسه", "نفسها", "بعض", "خلال", "ضد", "نحو",
-    "بدي", "اريد", "ممكن", "اقدر", "استطيع", "يستطيع", "يحق", "يجوز", "يجب",
+    "بدي", "بدك", "بده", "بدنا", "اريد", "يريد", "ممكن", "لازم",
+    "اقدر", "بقدر", "تقدر", "بتقدر", "يقدر", "بيقدر", "نقدر", "بنقدر",
+    "استطيع", "يستطيع", "تستطيع", "يحق", "يجوز", "يجب", "ينفع", "بصير", "يصير",
     # English stop words
     "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
     "have", "has", "had", "do", "does", "did", "will", "would", "should",
@@ -39,56 +49,62 @@ _STOP_WORDS = frozenset({
     "many", "much", "any", "all", "one", "two", "more", "than", "also",
 })
 
-# Canonical Arabic stems so singular/plural/verb forms match reliably.
+# Canonical Arabic word families (irregular plurals, verb roots, and dialect synonyms).
 _CANONICAL = {
-    "ساعه": "ساعه", "ساعات": "ساعه", "ساعتين": "ساعه", "ساعاتها": "ساعه",
-    "ماده": "ماده", "مواد": "ماده", "مادتين": "ماده", "مادته": "ماده",
-    "مساق": "ماده", "مساقات": "ماده",
+    "ساعه": "ساعه", "ساعات": "ساعه", "ساعتين": "ساعه",
+    "ماده": "ماده", "مواد": "ماده", "مادتين": "ماده", "مساق": "ماده", "مساقات": "ماده",
     "شعبه": "شعبه", "شعب": "شعبه", "شعبتين": "شعبه",
-    "فصل": "فصل", "فصول": "فصل", "فصلين": "فصل", "فصلي": "فصل",
-    "متطلب": "متطلب", "متطلبات": "متطلب", "متطلبها": "متطلب", "متطلباتها": "متطلب",
+    "فصل": "فصل", "فصول": "فصل", "فصلين": "فصل",
+    "متطلب": "متطلب", "متطلبات": "متطلب",
     "سابق": "سابق", "سابقه": "سابق", "سابقا": "سابق",
     "متزامن": "متزامن", "متزامنه": "متزامن",
-    "تقدير": "تقدير", "تقديرات": "تقدير", "تقديره": "تقدير",
-    "علامه": "تقدير", "علامات": "تقدير", "درجه": "تقدير", "درجات": "تقدير",
-    "محاضره": "محاضره", "محاضرات": "محاضره", "محاضراتهما": "محاضره", "محاضرتين": "محاضره",
+    "تقدير": "تقدير", "تقديرات": "تقدير", "علامه": "تقدير", "علامات": "تقدير",
+    "درجه": "تقدير", "درجات": "تقدير",
+    "محاضره": "محاضره", "محاضرات": "محاضره", "محاضرتين": "محاضره",
     "موعد": "موعد", "مواعيد": "موعد", "وقت": "موعد", "اوقات": "موعد",
     "مقعد": "مقعد", "مقاعد": "مقعد",
-    "طالب": "طالب", "طلبه": "طالب", "طلاب": "طالب", "للطالب": "طالب",
-    "نجاح": "نجاح", "نجح": "نجاح", "ينجح": "نجاح", "ناجح": "نجاح", "ناجحا": "نجاح", "يجتاز": "نجاح",
-    "اعاده": "اعاده", "يعيد": "اعاده", "اعيد": "اعاده", "تعيد": "اعاده", "معاده": "اعاده",
+    "طالب": "طالب", "طلبه": "طالب", "طلاب": "طالب",
+    "نجاح": "نجاح", "نجح": "نجاح", "ناجح": "نجاح", "ناجحا": "نجاح", "اجتاز": "نجاح", "جتاز": "نجاح",
+    "اعاده": "اعاده", "اعاد": "اعاده", "عيد": "اعاده", "اعيد": "اعاده", "معاده": "اعاده",
     "تحسين": "اعاده",
-    "انسحاب": "انسحاب", "انسحب": "انسحاب", "ينسحب": "انسحاب", "اسحب": "انسحاب", "منسحب": "انسحاب",
-    "تخرج": "تخرج", "تخرجه": "تخرج", "يتخرج": "تخرج", "اتخرج": "تخرج", "متوقع": "تخرج",
-    "تسجيل": "تسجيل", "سجل": "تسجيل", "يسجل": "تسجيل", "اسجل": "تسجيل", "مسجلين": "تسجيل", "مسجل": "تسجيل",
-    "صعوبه": "صعوبه", "صعوبتها": "صعوبه", "صعب": "صعوبه", "صعبه": "صعوبه", "صعبتان": "صعوبه",
-    "تعارض": "تعارض", "تتعارض": "تعارض", "تداخل": "تعارض", "يتعارض": "تعارض",
-    "ممتلئه": "ممتلئه", "ممتلئ": "ممتلئه", "اكتملت": "ممتلئه", "سعه": "سعه", "سعتها": "سعه",
+    "انسحاب": "انسحاب", "انسحب": "انسحاب", "منسحب": "انسحاب",
+    "سحب": "سحب",
+    "تخرج": "تخرج",
+    "انتقال": "انتقال", "انتقل": "انتقال", "نقل": "انتقال",
+    "تسجيل": "تسجيل", "سجل": "تسجيل", "مسجل": "تسجيل", "مسجلين": "تسجيل",
+    "صعوبه": "صعوبه", "صعب": "صعوبه", "صعبه": "صعوبه", "صعبتان": "صعوبه",
+    "تعارض": "تعارض", "تداخل": "تعارض",
+    "ممتلئه": "ممتلئه", "ممتلئ": "ممتلئه", "اكتمل": "ممتلئه", "اكتملت": "ممتلئه",
+    "سعه": "سعه",
     "انذار": "انذار", "منذر": "انذار",
     "اكاديمي": "اكاديمي", "اكاديميه": "اكاديمي",
-    "معدل": "معدل", "معدله": "معدل", "تراكمي": "تراكمي", "تراكميه": "تراكمي",
+    "معدل": "معدل", "تراكمي": "تراكمي", "تراكميه": "تراكمي",
+    "حساب": "حساب", "حسب": "حساب", "احتساب": "حساب", "حتسب": "حساب", "محتسب": "حساب", "محتسبه": "حساب",
+    "اطلاع": "اطلاع", "طلع": "اطلاع", "اطلع": "اطلاع", "شوف": "اطلاع", "شاف": "اطلاع", "ري": "اطلاع", "يرى": "اطلاع",
     "مرشد": "مرشد", "ارشاد": "مرشد", "اتحاد": "اتحاد",
     "موافقه": "موافقه", "موافق": "موافقه",
     "اسبوع": "اسبوع", "اسبوعا": "اسبوع", "اسبوعين": "اسبوع", "اسابيع": "اسبوع", "اسبوعيا": "اسبوع",
-    "عبء": "عبء", "عبئه": "عبء",
-    "حد": "حد", "كحد": "حد", "بحد": "حد", "لحد": "حد", "حدود": "حد",
+    "عبء": "عبء",
+    "حد": "حد", "حدود": "حد",
     "اعلي": "اعلي", "اقصي": "اعلي",
     "ادني": "ادني",
-    "مطروحه": "مطروحه", "مطروح": "مطروحه", "تطرح": "مطروحه",
+    "مطروحه": "مطروحه", "مطروح": "مطروحه", "طرح": "مطروحه",
     "مكتمله": "مكتمله", "مكتمل": "مكتمله", "اكمال": "مكتمله",
-    "خصوصيه": "خصوصيه", "سريه": "خصوصيه", "يحجب": "خصوصيه", "حذف": "حذف",
-    "اضافه": "اضافه", "اضافتها": "اضافه", "فتره": "فتره", "فترات": "فتره", "مبكر": "مبكر",
+    "خصوصيه": "خصوصيه", "سريه": "خصوصيه", "حجب": "خصوصيه", "حذف": "حذف",
+    "اضافه": "اضافه", "فتره": "فتره", "فترات": "فتره", "مبكر": "مبكر",
     "معتمد": "معتمد", "معتمده": "معتمد",
     "منجز": "منجز", "منجزه": "منجز", "انجاز": "منجز",
-    "صيفي": "صيفي", "صيف": "صيفي",
-    "رئيسي": "رئيسي", "رئيسيين": "رئيسي",
-    "جدول": "جدول", "جدوله": "جدول", "جداول": "جدول",
+    "صيفي": "صيفي", "رئيسي": "رئيسي", "رئيسيين": "رئيسي",
+    "جدول": "جدول", "جداول": "جدول",
     "مراجعه": "مراجعه", "اختياري": "اختياري", "اختياريه": "اختياري",
-    "مساعد": "مساعد", "ذكي": "ذكي", "اقتراحات": "مساعد", "تقترح": "مساعد",
-    "راسب": "f", "رسوب": "f", "رسبت": "f", "ارسب": "f",
+    "مساعد": "مساعد", "ذكي": "ذكي", "اقتراحات": "مساعد", "قترح": "مساعد",
+    "راسب": "f", "رسوب": "f", "رسب": "f",
     "نقطه": "نقاط", "نقاط": "نقاط", "سلم": "سلم",
     "دليل": "دليل", "احكام": "احكام", "عميد": "عميد", "كليه": "كليه",
-    "مشروع": "مشروع", "اجباريه": "اجباريه", "خطه": "خطه", "خطته": "خطه",
+    "مشروع": "مشروع", "اجباريه": "اجباريه", "اجباري": "اجباريه", "خطه": "خطه",
+    "شرط": "شرط", "شروط": "شرط", "شترط": "شرط",
+    "ثاني": "اخر", "ثانيه": "اخر", "تاني": "اخر", "تانيه": "اخر", "اخر": "اخر", "اخري": "اخر",
+    "فل": "ممتلئه",
 }
 
 # English registration terms mapped to canonical Arabic guide terms.
@@ -134,6 +150,9 @@ _EN_TERMS = {
     "grading": ("تقدير",),
     "scale": ("سلم",),
     "points": ("نقاط",),
+    "calculate": ("حساب",),
+    "calculated": ("حساب",),
+    "calculation": ("حساب",),
     "graduate": ("تخرج",),
     "graduating": ("تخرج",),
     "graduation": ("تخرج",),
@@ -150,6 +169,9 @@ _EN_TERMS = {
     "privacy": ("خصوصيه",),
     "private": ("خصوصيه",),
     "confidential": ("خصوصيه",),
+    "see": ("اطلاع",),
+    "view": ("اطلاع",),
+    "data": ("بيانات",),
     "delete": ("حذف",),
     "maximum": ("اعلي",),
     "max": ("اعلي",),
@@ -195,7 +217,11 @@ _EN_TERMS = {
     "university": ("جامعه",),
 }
 
-_GENERIC_TERMS = frozenset({"طالب", "جامعه", "نظام", "دليل", "ماده", "فصل", "ساعه", "تسجيل"})
+_GENERIC_TERMS = frozenset({"طالب", "جامعه", "نظام", "دليل", "ماده", "فصل", "ساعه", "معتمد", "تسجيل", "اخر"})
+_COMPOUND_PREFIXES = ("وال", "بال", "كال", "فال", "ولل", "فلل")
+_TA_SUFFIXES = ("تهما", "تكم", "تكن", "تهم", "تهن", "تنا", "تها", "تي", "تك", "ته")
+_PRONOUN_SUFFIXES = ("هما", "كما", "ها", "هم", "هن", "نا", "كم", "كن", "وا", "ون", "ين")
+_VERB_PREFIXES_2 = ("ين", "تن", "بن", "بت", "بي", "يت", "تت")
 
 
 @dataclass(frozen=True)
@@ -210,7 +236,7 @@ class Article:
 @dataclass(frozen=True)
 class Match:
     article: Article
-    quote: str  # Verbatim line copied directly from article.text.
+    quote: str  # Verbatim whole line copied directly from article.text.
     score: float
 
 
@@ -230,8 +256,8 @@ def normalize(text: str) -> str:
     return text.translate(_ARABIC_MAP)
 
 
-def _strip_arabic_prefix(token: str) -> str:
-    for prefix in ("وال", "بال", "كال", "فال", "ولل", "فلل"):
+def _strip_article_prefix(token: str) -> str:
+    for prefix in _COMPOUND_PREFIXES:
         if token.startswith(prefix) and len(token) - len(prefix) >= 3:
             return token[len(prefix):]
     if token.startswith("لل") and len(token) >= 5:
@@ -241,28 +267,82 @@ def _strip_arabic_prefix(token: str) -> str:
     return token
 
 
-def _stem(token: str) -> tuple[str, ...]:
+def _arabic_candidates(token: str) -> list[str]:
+    """Generate ordered morphological base candidates for an Arabic word."""
+    seen: dict[str, None] = {}
+
+    def add(form: str):
+        if len(form) >= 2 and form not in seen:
+            seen[form] = None
+
+    def strip_suffixes(word: str):
+        add(word)
+        # Feminine ta-marbuta + pronoun (e.g. خطتي -> خطه, صعوبتها -> صعوبه, سعتها -> سعه)
+        for suf in _TA_SUFFIXES:
+            if word.endswith(suf) and len(word) - len(suf) >= 2:
+                add(word[:-len(suf)] + "ه")
+                add(word[:-len(suf)])
+        # Multi-letter pronoun/plural suffixes (e.g. أعيدها -> أعيد, محاضراتهما -> محاضرات)
+        for suf in _PRONOUN_SUFFIXES:
+            if word.endswith(suf) and len(word) - len(suf) >= 3:
+                add(word[:-len(suf)])
+        # Single-letter possessive/verb suffixes (e.g. معدلي -> معدل, بياناتي -> بيانات, نجحت -> نجح)
+        if len(word) >= 4 and word[-1] in "يكهت":
+            add(word[:-1])
+
+    def strip_verb_prefixes(word: str):
+        for pre in _VERB_PREFIXES_2:
+            if word.startswith(pre) and len(word) - len(pre) >= 3:
+                strip_suffixes(word[len(pre):])
+        if len(word) >= 4 and word[0] in "يتناب":
+            strip_suffixes(word[1:])
+
+    bare = _strip_article_prefix(token)
+    strip_suffixes(bare)
+    if bare != token:
+        strip_suffixes(token)
+
+    # Single-letter proclitics (و، ب، ف، ك، ل) such as بمادة، كحد، لمادة، بساعات
+    if len(bare) >= 3 and bare[0] in "وبفكل":
+        inner = bare[1:]
+        if inner.startswith("ال") and len(inner) >= 4:
+            strip_suffixes(inner[2:])
+        strip_suffixes(inner)
+
+    # Imperfect, passive, and dialect verb prefixes (ينحسب، يحسب، تحسب، بشوف، أعيدها)
+    for base in list(seen):
+        strip_verb_prefixes(base)
+
+    return list(seen)
+
+
+def _stem(token: str, vocab: set[str] | None = None, alias: dict[str, str] | None = None) -> tuple[str, ...]:
     if token in _EN_TERMS:
         return _EN_TERMS[token]
     if not token or token.isascii():
         return (token,)
-    if token in _CANONICAL:
-        return (_CANONICAL[token],)
-    bare = _strip_arabic_prefix(token)
-    if bare in _CANONICAL:
-        return (_CANONICAL[bare],)
-    if bare and bare[0] in "وبفكل" and len(bare) >= 5:
-        inner = bare[1:]
-        if inner in _CANONICAL:
-            return (_CANONICAL[inner],)
-        if inner.startswith("ال") and len(inner) >= 4:
-            sub = inner[2:]
-            return (_CANONICAL.get(sub, sub),)
-        return (bare, inner)
-    return (bare,)
+    candidates = _arabic_candidates(token)
+    for cand in candidates:
+        if cand in _CANONICAL:
+            return (_CANONICAL[cand],)
+    if vocab is not None:
+        for cand in candidates:
+            if cand in vocab:
+                return (cand,)
+    if alias is not None:
+        for cand in candidates:
+            if cand in alias:
+                return (alias[cand],)
+    return (_strip_article_prefix(token),)
 
 
-def _extract_terms(text: str, *, include_grades: bool = False) -> list[str]:
+def _extract_terms(
+    text: str,
+    *,
+    include_grades: bool = False,
+    vocab: set[str] | None = None,
+    alias: dict[str, str] | None = None,
+) -> list[str]:
     norm = normalize(text)
     has_grade_ctx = include_grades or bool(_GRADE_CONTEXT_RE.search(norm))
     has_arabic = any("\u0621" <= c <= "\u064a" for c in norm)
@@ -274,10 +354,9 @@ def _extract_terms(text: str, *, include_grades: bool = False) -> list[str]:
             continue
         if tok in _STOP_WORDS:
             continue
-        stemmed = _stem(tok)
-        for s in stemmed:
-            if s and s not in _STOP_WORDS:
-                terms.append(s)
+        for stemmed in _stem(tok, vocab=vocab, alias=alias):
+            if stemmed and stemmed not in _STOP_WORDS:
+                terms.append(stemmed)
     return terms
 
 
@@ -292,21 +371,40 @@ class Guide:
         self.articles = tuple(sorted(articles, key=lambda a: a.number))
         self._by_number = {a.number: a for a in self.articles}
         self._title_terms: dict[int, set[str]] = {}
+        self._chapter_terms: dict[int, set[str]] = {}
         self._body_terms: dict[int, list[str]] = {}
         self._article_term_set: dict[int, set[str]] = {}
         self._norm_text: dict[int, str] = {}
         self._df: dict[str, int] = {}
+        self._vocab: set[str] = set()
+        self._alias: dict[str, str] = {}
 
         for art in self.articles:
             t_terms = set(_extract_terms(art.title, include_grades=True))
+            c_terms = set(_extract_terms(art.chapter, include_grades=True))
             b_terms = _extract_terms(art.text, include_grades=True)
             all_terms = t_terms | set(b_terms)
             self._title_terms[art.number] = t_terms
+            self._chapter_terms[art.number] = c_terms
             self._body_terms[art.number] = b_terms
             self._article_term_set[art.number] = all_terms
             self._norm_text[art.number] = normalize(f"{art.title} {art.text}")
+            self._vocab.update(all_terms)
             for term in all_terms:
                 self._df[term] = self._df.get(term, 0) + 1
+
+        # Map unambiguous Arabic morphological stems (len >= 3) back to guide vocabulary terms
+        # so inflected verbs/nouns (e.g. تحولت <-> تتحول) match without hardcoded pairs.
+        stem_owners: dict[str, set[str]] = {}
+        for term in self._vocab:
+            if term.isascii():
+                continue
+            for cand in _arabic_candidates(term):
+                if len(cand) >= 3 and cand not in self._vocab and cand not in _STOP_WORDS:
+                    stem_owners.setdefault(cand, set()).add(term)
+        for cand, owners in stem_owners.items():
+            if len(owners) == 1:
+                self._alias[cand] = next(iter(owners))
 
         self._n = max(len(self.articles), 1)
         self._idf = {
@@ -318,11 +416,14 @@ class Guide:
         return self._by_number.get(number)
 
     def verify_quote(self, article_number: int, quote: str) -> bool:
-        """Return True only if quote appears character-for-character in the article."""
+        """Return True only if quote equals a whole line of the article (after strip)."""
         if not isinstance(quote, str) or not quote.strip():
             return False
         art = self._by_number.get(article_number)
-        return art is not None and quote in art.text
+        if art is None:
+            return False
+        cleaned = quote.strip()
+        return any(line.strip() == cleaned for line in art.text.splitlines() if line.strip())
 
     def _best_line(self, art: Article, query_terms: list[str], norm_query: str) -> str:
         lines = [line for line in art.text.splitlines() if line.strip()]
@@ -334,7 +435,7 @@ class Guide:
         best_line = lines[0]
         best_score = -1.0
         for line in lines:
-            line_terms = set(_extract_terms(line, include_grades=True))
+            line_terms = set(_extract_terms(line, include_grades=True, vocab=self._vocab, alias=self._alias))
             score = sum(self._idf.get(t, 1.0) for t in unique_q if t in line_terms)
             if norm_query and norm_query in normalize(line):
                 score += 2.0
@@ -348,7 +449,7 @@ class Guide:
         art = self._by_number.get(article_number)
         if art is None:
             return None
-        q_terms = _extract_terms(query) if query else []
+        q_terms = _extract_terms(query, vocab=self._vocab, alias=self._alias) if query else []
         return self._best_line(art, q_terms, normalize(query).strip() if query else "")
 
     def search(self, query: str, limit: int = 5) -> list[Match]:
@@ -356,7 +457,7 @@ class Guide:
         if not isinstance(query, str) or not query.strip() or limit <= 0:
             return []
         norm_query = normalize(query).strip()
-        q_terms = _extract_terms(query)
+        q_terms = _extract_terms(query, vocab=self._vocab, alias=self._alias)
         unique_q = list(dict.fromkeys(q_terms))
         if not unique_q:
             return []
@@ -364,6 +465,7 @@ class Guide:
         results: list[Match] = []
         for art in self.articles:
             t_set = self._title_terms[art.number]
+            c_set = self._chapter_terms[art.number]
             b_list = self._body_terms[art.number]
             all_set = self._article_term_set[art.number]
 
@@ -371,26 +473,36 @@ class Guide:
             if not matched:
                 continue
 
-            # Guard against false positives where an off-topic question shares only
-            # a generic carrier word (e.g. "جامعة" or "طالب") with an article.
             specific_matched = [
                 t for t in matched
                 if t not in _GENERIC_TERMS and self._df.get(t, 0) <= self._n * 0.5
             ]
+            unmatched_words = [
+                t for t in unique_q
+                if t not in all_set and not _NUMERIC_RE.fullmatch(t)
+            ]
             coverage = len(matched) / len(unique_q)
-            if len(unique_q) >= 2 and not specific_matched and coverage < 0.6:
+
+            # Reject accidental single-word collisions on off-topic or adversarial queries.
+            if len(unique_q) >= 2 and not specific_matched and unmatched_words:
+                continue
+            if len(unique_q) >= 3 and coverage < 0.45:
+                continue
+            if len(specific_matched) == 1 and len(unmatched_words) >= 2:
                 continue
 
             score = 0.0
             for t in matched:
                 idf = self._idf.get(t, 1.0)
                 if t in t_set:
-                    score += 2.5 * idf
+                    score += 2.0 * idf
+                if t in c_set:
+                    score += 0.6 * idf
                 tf = b_list.count(t)
                 if tf:
                     score += (1.0 + math.log(tf)) * idf
             if len(matched) > 1:
-                score *= 1.0 + 0.35 * coverage
+                score *= 1.0 + 0.6 * coverage
             if len(norm_query) >= 3 and norm_query in self._norm_text[art.number]:
                 score += 2.0
 
@@ -452,7 +564,6 @@ def parse_guide(text: str) -> Guide:
         stripped = raw_line.strip()
         page_match = _PAGE_RE.match(stripped)
         if page_match:
-            flush()
             page = _to_int(page_match.group(1))
             continue
         chapter_match = _CHAPTER_RE.match(stripped)
