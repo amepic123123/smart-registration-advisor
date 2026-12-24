@@ -39,9 +39,11 @@ term,code,section,days,start,end,name,credits,room,seats,instructor
 class ImporterTest(unittest.TestCase):
     def test_parse_made_up_catalog(self):
         catalog = parse_catalog(SAMPLE_CATALOG)
-        self.assertEqual(catalog["TST101"], Course("TST101", "مقدمة تجريبية", 3, 2))
-        self.assertEqual(catalog["TST102"], Course("TST102", "برمجة تجريبية", 3, 4, ("TST101",), ("TST103",)))
-        self.assertEqual(catalog["TST104"], Course("TST104", "مشروع تجريبي", 3, 3, min_completed_hours=90))
+        self.assertEqual(catalog["TST101"], Course("TST101", "مقدمة تجريبية", 3, 2, year=1))
+        self.assertEqual(catalog["TST102"], Course("TST102", "برمجة تجريبية", 3, 4, ("TST101",), ("TST103",), year=1))
+        self.assertEqual(catalog["TST104"], Course("TST104", "مشروع تجريبي", 3, 3, min_completed_hours=90, year=4))
+        with self.assertRaises(DataError):
+            parse_catalog("code,name,credits,year,difficulty\nTST1,x,3,9,2\n")
 
     def test_catalog_with_the_other_it_majors(self):
         ours, given = load_catalog(PACK.parent / "data" / "catalog_it_majors.csv"), load_catalog(PACK / "catalog.csv")
