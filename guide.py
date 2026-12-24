@@ -13,6 +13,10 @@ _PAGE_RE = re.compile(r"^<!--\s*page\s*:\s*([0-9٠-٩۰-۹]+)\s*-->$")
 _CHAPTER_RE = re.compile(r"^##\s+(.+?)\s*$")
 _ARTICLE_RE = re.compile(r"^###\s+الماد[ةه]\s+([0-9٠-٩۰-۹]+)\s*(?:[:\-—]\s*(.+?))?\s*$")
 _TOKEN_RE = re.compile(r"[a-z][+-]|[0-9]+(?:\.[0-9]+)?|[a-z0-9]+|[\u0621-\u064a]+")
+_CLAUSE_SPLIT_RE = re.compile(r"(?<!\d)\.(?!\d)|[,،;؛!?؟:\n]+")
+_NEGATORS = frozenset({"غير", "not"})
+_HARD_BREAKS = frozenset({"هو", "هي", "هم", "هن", "و", "او", "اذا", "الا", "is", "are", "was", "were", "and", "or", "but", "if"})
+_SOFT_BREAKS = frozenset({"في", "من", "الي", "علي", "خلال", "عندما", "حيث", "in", "on", "for", "at", "with", "when", "where"})
 _GRADE_CONTEXT_RE = re.compile(r"\b(?:تقدير|علامه|علامات|اشاره|رمز|grade|grades|mark)\b")
 _NUMERIC_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
@@ -128,7 +132,8 @@ _EN_TERMS = {
     "withdrawal": ("انسحاب",),
     "withdrawing": ("انسحاب",),
     "drop": ("انسحاب",),
-    "incomplete": ("مكتمله",),
+    "incomplete": ("!مكتمله",),
+    "complete": ("مكتمله",),
     "conflict": ("تعارض",),
     "conflicts": ("تعارض",),
     "clash": ("تعارض",),
@@ -346,17 +351,37 @@ def _extract_terms(
     norm = normalize(text)
     has_grade_ctx = include_grades or bool(_GRADE_CONTEXT_RE.search(norm))
     has_arabic = any("\u0621" <= c <= "\u064a" for c in norm)
-    tokens = _TOKEN_RE.findall(norm)
     terms: list[str] = []
-    for tok in tokens:
-        if tok in ("a", "i") and (has_grade_ctx or (has_arabic and tok == "i")):
-            terms.append(tok)
-            continue
-        if tok in _STOP_WORDS:
-            continue
-        for stemmed in _stem(tok, vocab=vocab, alias=alias):
-            if stemmed and stemmed not in _STOP_WORDS:
-                terms.append(stemmed)
+    for clause in _CLAUSE_SPLIT_RE.split(norm):
+        neg_remaining = 0
+        neg_emitted = 0
+        for tok in _TOKEN_RE.findall(clause):
+            if tok in _NEGATORS:
+                neg_remaining = 4
+                neg_emitted = 0
+                continue
+            if neg_remaining > 0 and (
+                tok in _HARD_BREAKS
+                or (neg_emitted > 0 and (tok in _SOFT_BREAKS or (tok.startswith("و") and len(tok) >= 4)))
+            ):
+                neg_remaining = 0
+                neg_emitted = 0
+            if tok in ("a", "i") and (has_grade_ctx or (has_arabic and tok == "i")):
+                terms.append(f"!{tok}" if neg_remaining > 0 else tok)
+                if neg_remaining > 0:
+                    neg_remaining -= 1
+                    neg_emitted += 1
+                continue
+            if tok in _STOP_WORDS:
+                continue
+            for stemmed in _stem(tok, vocab=vocab, alias=alias):
+                if stemmed and stemmed not in _STOP_WORDS:
+                    if neg_remaining > 0 and not stemmed.startswith("!"):
+                        terms.append(f"!{stemmed}")
+                        neg_remaining -= 1
+                        neg_emitted += 1
+                    else:
+                        terms.append(stemmed)
     return terms
 
 
@@ -389,7 +414,7 @@ class Guide:
             self._body_terms[art.number] = b_terms
             self._article_term_set[art.number] = all_terms
             self._norm_text[art.number] = normalize(f"{art.title} {art.text}")
-            self._vocab.update(all_terms)
+            self._vocab.update(term.lstrip("!") for term in all_terms)
             for term in all_terms:
                 self._df[term] = self._df.get(term, 0) + 1
 

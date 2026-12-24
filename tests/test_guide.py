@@ -211,6 +211,48 @@ class GuideTests(unittest.TestCase):
         second = self.guide.search("معدلي 1.8 كم ساعة بقدر أسجل؟")
         self.assertEqual(first, second)
 
+    def test_negated_guide_words_do_not_match_positive_questions(self):
+        # Probation max hours must pick article 5 (12h), not article 4 ("غير الموضوع تحت الإنذار", 18h).
+        for query in (
+            "ما الحد الأعلى للساعات تحت الإنذار؟",
+            "What is the maximum credit hours on probation?",
+            "What is the maximum hours under probation?",
+        ):
+            with self.subTest(query=query):
+                ans = self.guide.answer(query)
+                self.assertTrue(ans.found)
+                self.assertEqual(ans.article.number, 5)
+                self.assertTrue(self.guide.verify_quote(5, ans.quote))
+
+        # Without probation, max hours still picks article 4 (18h).
+        ans_normal = self.guide.answer("ما الحد الأعلى للساعات؟")
+        self.assertTrue(ans_normal.found)
+        self.assertEqual(ans_normal.article.number, 4)
+
+        # When the question itself carries the negation ("غير" / "not"), article 4 matches.
+        for neg_query in (
+            "ما الحد الأعلى للساعات للطالب غير الموضوع تحت الإنذار؟",
+            "What is the maximum credit hours when not on probation?",
+        ):
+            with self.subTest(query=neg_query):
+                ans_neg = self.guide.answer(neg_query)
+                self.assertTrue(ans_neg.found)
+                self.assertEqual(ans_neg.article.number, 4)
+
+        # General negation scoping works on arbitrary guides in both Arabic ("غير") and English ("not").
+        custom = parse_guide(
+            "### المادة 1: الرسوم\n"
+            "الطالب غير الحاصل على منحة يدفع كامل الرسوم.\n"
+            "Students not on scholarship pay full fees.\n"
+            "### المادة 2: المنحة\n"
+            "الطالب الحاصل على منحة يحصل على إعفاء.\n"
+            "Students on scholarship receive a waiver.\n"
+        )
+        self.assertEqual(custom.answer("منحة").article.number, 2)
+        self.assertEqual(custom.answer("غير حاصل على منحة").article.number, 1)
+        self.assertEqual(custom.answer("scholarship").article.number, 2)
+        self.assertEqual(custom.answer("not on scholarship").article.number, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
