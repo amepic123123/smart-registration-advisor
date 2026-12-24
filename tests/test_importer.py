@@ -1,4 +1,5 @@
 import unittest
+from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -44,7 +45,8 @@ class ImporterTest(unittest.TestCase):
 
     def test_catalog_with_the_other_it_majors(self):
         ours, given = load_catalog(PACK.parent / "data" / "catalog_it_majors.csv"), load_catalog(PACK / "catalog.csv")
-        self.assertEqual({code: c for code, c in ours.items() if not c.plan_only}, given)  # the organizers' rows are unchanged
+        self.assertEqual({code: replace(c, max_others=None) for code, c in ours.items() if not c.plan_only}, given)  # the organizers' rows, plus the training limit
+        self.assertEqual({c.max_others for c in ours.values() if "تدريب" in c.name}, {1})
         self.assertGreater(len(ours), len(given))
         project = ours["2010031496"]  # software engineering's graduation project, 80 hours in the college's tree plan
         for hours, refused in ((79, True), (80, False)):

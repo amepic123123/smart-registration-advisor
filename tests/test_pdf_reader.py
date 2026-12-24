@@ -105,6 +105,13 @@ class PDFTests(unittest.TestCase):
             (None, True, ("grade",)), ("P", False, ("grade",)),
         ])
 
+    def test_failed_level_exam(self):
+        def entry(code, hours):
+            return line(60, (296, code), (132, hours), (120, "راسب"), (250, "رسم"), (53, "2024"))
+        row, = self.read(entry("1234567", "0")).rows
+        self.assertEqual((row.grade, row.hours, row.unclear), ("F", 0, ()))
+        self.assertIn("grade", self.read(entry("1234567890", "3")).rows[0].unclear)
+
     def test_parts_of_the_plan(self):
         def part(y, name, needed, done):
             words = f"المتطلب: {name} عدد الساعات : {needed} عدد الساعات المقطوعة: {done}".split()

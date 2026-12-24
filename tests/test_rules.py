@@ -33,6 +33,14 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(self.rules(standing=Standing({}, completed_hours=90), **ninety), [])
         self.assertEqual(self.rules(standing=Standing({}, in_progress=frozenset({"C8"})), **needs), [])
 
+    def test_training_with_one_other_course(self):
+        training = {"C1": {"max_others": 1}}
+        self.assertEqual(self.rules(**training), ["TRAINING"])
+        leaving = Standing({}, 2.5, hours_to_graduate=6)
+        self.assertEqual(self.rules(OK[:2], leaving, **training), [])
+        self.assertEqual(self.rules(OK[:3], leaving, **training), ["TRAINING"])
+        self.assertEqual(self.rules(OK[:2], **training), ["R4"])  # six hours are too few before the last term
+
     def test_r2_corequisite(self):
         self.assertEqual(self.rules(C1={"corequisites": ("C8",)}), ["R2"])
         self.assertEqual(self.rules(C1={"corequisites": ("C2",)}), [])

@@ -15,6 +15,7 @@ class Course:
     corequisites: tuple[str, ...] = ()
     min_completed_hours: int = 0  # "90CH" in the prerequisites column
     requirement: str | None = None  # plan group such as electives, when the file gives one
+    max_others: int | None = None  # field training is taken with at most this many other courses
     plan_only: bool = False  # another major's course: only for students whose plan lists it
 
 
@@ -85,8 +86,8 @@ class Request:
 
 @dataclass(frozen=True)
 class Violation:
-    rule: str  # R1 to R9
-    article: int
+    rule: str  # R1 to R9, or TRAINING
+    article: int | None  # None: the rule comes from the catalog, not the guide
     courses: tuple[str, ...]
     message: str
 

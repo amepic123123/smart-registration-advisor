@@ -96,6 +96,11 @@ class MatcherTests(unittest.TestCase):
         self.assertTrue(ask("40401", "برمجة كينونية 3"))
         self.assertTrue(ask("40101", "لغة فرنسية / استدراكية"))
 
+    def test_extra_word_is_another_course(self):
+        catalog = {"40101": Course("40101", "اللغة العربية", 3, 2)}
+        self.assertFalse(match([PlanRow("40105", "لغة عربية تطبيقية", 3, "B")], catalog)[0].questions)
+        self.assertTrue(match([PlanRow("40105", "لغة عربية", 3, "B")], catalog)[0].questions)
+
     def test_outside_stays_outside(self):
         outside = PlanRow("2O104", "مقدمة في الإحصا", 3, "P")
         result, = match([outside], CAT)

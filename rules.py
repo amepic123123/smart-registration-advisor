@@ -122,7 +122,15 @@ def hard_courses(sections, standing, catalog, **_):
         yield Violation("R9", 11, hard, f"عدد المواد الصعبة {len(hard)} والحد المسموح لك {limit}")
 
 
-RULES = (prerequisites, corequisites, conflicts, credit_hours, seats, repeats, one_section, hard_courses)
+def training_load(sections, catalog, **_):
+    codes = {s.course_code for s in sections}
+    for code in sorted(codes):
+        most = catalog[code].max_others
+        if most is not None and len(codes) - 1 > most:
+            yield Violation("TRAINING", None, (code,), f"المادة {code} لا تُسجَّل مع أكثر من {most} من المواد الأخرى")
+
+
+RULES = (prerequisites, corequisites, conflicts, credit_hours, seats, repeats, one_section, hard_courses, training_load)
 
 
 def check(sections, standing, catalog, timetable, advisor_approved=False):
