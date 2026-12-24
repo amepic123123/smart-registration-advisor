@@ -12,7 +12,8 @@ from auth import student_required, student_row
 from gpa import UNIVERSITY_POINTS, VALID_GRADES, scale_for, standing
 from ocr_reader import TableNotFound, read_image
 from pdf_reader import NoText, PDFPlan, _LIMIT, read_pdf
-from plan_matcher import apply_answers, match, use_known_numbers
+from plan_matcher import apply_answers, match, trust_marks, use_known_numbers
+from rules import OVERLOAD_HOURS
 from store import current_dataset, load_plan, save_plan
 
 plans = Blueprint("plans", __name__)
@@ -82,7 +83,7 @@ def upload():
             key, catalog, timetable = dataset
             listed = {row.code for row in plan.rows}.union(*plan.equivalents)
             plan = use_known_numbers(plan, _with_it_majors(catalog, listed), {s.course_code for s in timetable})
-            key = save_plan(db, student, key, plan)
+            key = save_plan(db, student, key, trust_marks(plan))
             return redirect(url_for("plans.review", plan_id=key))
     return render_template("plan.html", available=bool(dataset), latest=latest, error=error), 400 if error else 200
 
@@ -121,6 +122,10 @@ def _edited(matches, catalog):
     return apply_answers(checked, answers)
 
 
+def _studying(plan):
+    return sum(row.hours or 0 for row in plan.rows if row.in_progress)
+
+
 def _known(plan, catalog):
     # Unknown grades have no numeric value until the student supplies one.
     return [r for r in plan.rows if r.grade in VALID_GRADES and (r.hours is not None or r.code in catalog)]
@@ -147,6 +152,8 @@ def review(plan_id):
     totals, mismatch = _totals(plan, catalog)
     error = None
     if request.method == "POST":
+        if confirmed and request.form.get("action") == "edit":  # a corrected copy: the confirmed plan stays in use until the copy is confirmed
+            return redirect(url_for("plans.review", plan_id=save_plan(db, student, dataset_id, trust_marks(plan))))
         if confirmed:
             abort(409)
         if request.form.get("action") not in ("save", "confirm"):
@@ -163,6 +170,8 @@ def review(plan_id):
             confirm = request.form.get("action") == "confirm"
             if any(r.unclear for r in rows):
                 error = "أجب عن الأسئلة المتبقية قبل تأكيد الخطة."
+            elif confirm and _studying(plan) > OVERLOAD_HOURS:
+                error = "راجع المواد التي تدرسها الآن قبل تأكيد الخطة."
             elif confirm and (previous.gpa, previous.completed_hours) != (totals.gpa, totals.completed_hours):
                 error = "تغيّرت النتائج بعد التعديل. راجعها ثم أكّد خطتك."
             elif confirm and mismatch and request.form.get("accept_difference") != "yes":
@@ -175,4 +184,5 @@ def review(plan_id):
     return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside,
                            asked={(q.row_index, q.field) for q in questions},
                            totals=totals, mismatch=mismatch, 
+                           studying=_studying(plan), most=OVERLOAD_HOURS,
                            university_scale=scale_for(plan, _known(plan, catalog), catalog) is UNIVERSITY_POINTS, grades=sorted(VALID_GRADES), error=error)

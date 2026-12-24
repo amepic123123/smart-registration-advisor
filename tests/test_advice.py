@@ -198,6 +198,22 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("لم يتحقق تفضيلك: الخميس فاضي", page)
         self.assertEqual(page, self.results(type=["no_start_at", "day_off"], value=["08:00", "thursday"], kind=["condition", "preference"]).text)
 
+    def test_difficulty_meter(self):
+        self.plan()
+        page = self.results(hours="12").text
+        self.assertIn("<meter", page)
+        self.assertNotIn('type="range"', page)  # every course is equally hard, so there is nothing to choose
+        rated = {code: replace(c, difficulty=int(code[3]) if code[3] in "12345" else 2) for code, c in COURSES.items()}
+        with patch.dict(COURSES, rated):
+            self.plan()
+        light, hard = self.results(hours="12", level="1.0").text, self.results(hours="12", level="5").text
+        self.assertIn('type="range"', light)
+        first = [float(re.search(r'<meter[^>]*value="([0-9.]+)"', page)[1]) for page in (light, hard)]
+        self.assertLess(*first)
+        self.assertEqual(self.save(hard, level="5").status_code, 302)  # the schedule shown is the one saved
+        for bad in ("0", "6", "1e9", "nan", "x"):
+            self.assertEqual(self.results(hours="12", level=bad).status_code, 400)
+
     def test_fewer_hours_need_the_students_agreement(self):
         self.plan(SECTIONS[:4])
         page = self.results().text

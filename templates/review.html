@@ -18,6 +18,7 @@
               {% for mark in grades %}<option {% if mark == row.grade %}selected{% endif %}>{{ mark }}</option>{% endfor %}
             </select>
           </label>
+        {% elif field == 'in_progress' and row.in_progress %}
         {% elif field == 'in_progress' %}
           <label>{{ label }}
             <select name="{{ key }}"><option value="0">لا</option><option value="1" {% if row.in_progress %}selected{% endif %}>نعم</option></select>
@@ -30,7 +31,8 @@
     {% endif %}
   </th>
   <td>{{ row.hours if row.hours is not none else '—' }}</td>
-  <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
+  <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress and (confirmed or (i, 'in_progress') in asked) %}<br>تدرسها الآن{% elif row.in_progress %}
+    <label class="studying"><input type="checkbox" name="row-{{ i }}-in_progress" value="1" checked> أدرسها</label><input type="hidden" name="row-{{ i }}-in_progress" value="0">{% endif %}</td>
 </tr>
 {% endmacro %}
 {% set now, taken, later = [], [], [] %}
@@ -41,8 +43,10 @@
     <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
     {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
     <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
+    {% if confirmed %}<button class="button quiet" name="action" value="edit">عدّل خطتي</button>{% endif %}
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+    {% if studying > most %}<p role="alert">خطتك تقول إنك تدرس {{ studying }} ساعة الآن، ولا يسمح أي فصل بأكثر من {{ most }}. {% if confirmed %}اضغط «عدّل خطتي»{% else %}<a href="#now-list">افتح «تدرسها الآن»</a>{% endif %} وأزل علامة المواد التي لا تدرسها.</p>{% endif %}
   </section>
   <div class="duo"><div>
   {% if questions %}
@@ -111,7 +115,8 @@
   {% endif %}
   {% for title, items in [("تدرسها الآن", now), ("درستها", taken), ("لم تأخذها بعد", later)] if items %}
   <section class="part" data-tab="{{ title }} ({{ items | length }})">
-    <h2 class="tabname">{{ title }}</h2>
+    <h2 class="tabname"{% if items is sameas now %} id="now-list"{% endif %}>{{ title }}</h2>
+    {% if items is sameas now and not confirmed %}<p>أزل العلامة عن أي مادة لا تدرسها هذا الفصل. <button type="button" class="button quiet" data-untick hidden>لا أدرس أياً منها</button></p>{% endif %}
     <div class="scroll" tabindex="0"><table class="courses">
       <thead><tr><th scope="col">المادة</th><th scope="col">الساعات</th><th scope="col">العلامة</th></tr></thead>
       <tbody>{% for i in items %}{{ course(i, plan.rows[i]) }}{% endfor %}</tbody>

@@ -95,6 +95,23 @@ input[type=file] { padding: .85rem; border-style: dashed; cursor: pointer; }
   .checks { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2rem; }
 }
 
+.studying { display: flex; align-items: center; gap: .5rem; margin: 0; min-height: 2.75rem; white-space: nowrap; }
+.studying input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
+
+/* How hard a schedule is */
+.load { display: grid; grid-template-columns: 1fr auto; margin-bottom: 1rem; }
+.load span + span { color: var(--soft); }
+.load meter { grid-column: 1 / -1; width: 100%; height: .6rem; border: 0; border-radius: 4px; overflow: hidden; background: var(--tray); appearance: none; }
+.load meter::-webkit-meter-inner-element { display: block; }
+.load meter::-webkit-meter-bar { height: .6rem; border: 0; border-radius: 4px; background: var(--tray); }
+.load meter::-webkit-meter-optimum-value { background: var(--mark); }
+.load meter::-moz-meter-bar { background: var(--mark); }
+.hardness { max-width: 34rem; margin-top: 1.25rem; }
+.hardness label { display: flex; justify-content: space-between; margin: 0; }
+.hardness output { color: var(--accent); }
+.hardness input[type=range] { width: 100%; height: 2.5rem; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.ends { display: flex; justify-content: space-between; color: var(--soft); font-size: .9375rem; }
+
 /* Long lists stay folded until the student opens them */
 .fold { border-top: 1px solid var(--line); }
 .fold + :not(.fold) { border-top: 1px solid var(--line); padding-top: 1rem; }
