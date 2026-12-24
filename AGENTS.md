@@ -29,5 +29,5 @@ Calm and precise: white space, one deep blue, one typeface, no decoration. Colou
 
 - Never commit or push to `main` directly. This covers people and AI agents alike.
 - One branch per issue, named after it, such as `task-5-importer`. Start it from the latest `origin/main`.
-- Run `python3 -m unittest discover`, push the branch, and open a pull request with `Closes #5` in it. Add the `needs review` label.
+- Run `python3 -m unittest discover`, push the branch, and open a pull request with `Closes #<issue number>` in it. Add the `needs review` label.
 - Another person or agent reviews it before it is merged. Never force-push a branch someone else is using.
