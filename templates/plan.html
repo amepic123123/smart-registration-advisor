@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}خطتي الدراسية{% endblock %}
+{% block content %}
+<section class="panel plan">
+  <h1>خطتي الدراسية</h1>
+  {% if latest %}
+    <p><a href="{{ url_for('plans.review', plan_id=latest.id) }}">{{ 'عرض خطتي المؤكدة' if latest.confirmed else 'متابعة مراجعة خطتي' }}</a></p>
+  {% endif %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if available %}
+    <p>ارفع خطتك وراجع المواد والعلامات. لن نستخدمها قبل تأكيدك.</p>
+    <form method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>ملف الخطة
+        <input type="file" name="file" accept="application/pdf,image/png,image/jpeg" aria-describedby="formats" required>
+      </label>
+      <p id="formats">PDF أو PNG أو JPEG حتى 10 ميغابايت. نحذف الملف بعد القراءة.</p>
+      <button class="button">{{ 'رفع خطة بديلة' if latest else 'رفع الخطة ومراجعتها' }}</button>
+    </form>
+  {% else %}
+    <p>لم تجهز بيانات الفصل بعد. يمكنك رفع خطتك بعد أن يضيف مسؤول التسجيل دليل المواد والجدول.</p>
+  {% endif %}
+</section>
+{% endblock %}

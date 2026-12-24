@@ -162,3 +162,29 @@ td { color: var(--soft); }
   .split h2 { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+
+/* Student plan */
+.plan { overflow-wrap: anywhere; }
+.plan .part { padding-top: 2.5rem; }
+.plan h2 { margin-bottom: 1rem; }
+.plan p, .plan form, .plan .button { margin-block: 1rem; }
+.plan :is(select, input:not([type=hidden], [type=checkbox])) {
+  display: block; width: 100%; min-width: 0; min-height: 3rem; margin-top: .4rem;
+  padding: .5rem; border: 1px solid var(--field); border-radius: 8px;
+  font: inherit; background: var(--surface); color: var(--ink);
+}
+.plan .question { max-width: 36rem; padding-block: 1.25rem; border-bottom: 1px solid var(--line); }
+.question label { margin: .5rem 0; }
+.question p { color: var(--soft); margin: .25rem 0; }
+.plan table { table-layout: fixed; }
+.plan :is(td, th) { padding-inline: .25rem; width: auto; }
+.courses :is(td, th):nth-child(n+2) { width: 22%; text-align: center; }
+.courses tr:target { background: var(--tray); }
+.courses summary { color: var(--accent); cursor: pointer; padding-block: .5rem; }
+.plan .recalc { display: block; background: var(--tray); color: var(--accent); }
+.plan .difference input { display: inline-block; width: 1.25rem; min-height: 0; height: 1.25rem; vertical-align: middle; }
+@media (max-width: 32rem) {
+  .top .wrap { flex-wrap: wrap; padding-block: .5rem; }
+  .top nav { gap: .75rem; }
+  .plan .button { width: 100%; }
+}

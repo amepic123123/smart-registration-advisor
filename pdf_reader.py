@@ -14,6 +14,10 @@ _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "012345678
 _GRADES = set("A A- B+ B B- C+ C C- D+ D F W I P".split())
 
 
+class NoText(ValueError):
+    """A scanned PDF needs the image reader."""
+
+
 @dataclass(frozen=True)
 class PDFPlan:
     rows: tuple[PlanRow, ...]
@@ -196,7 +200,7 @@ def _parse(xml):
                 if label == "الساعات" and "التراكمي" in labels and re.fullmatch(r"\d{1,3}", number):
                     hours = int(number)
     if not has_text:
-        raise ValueError("لا يوجد نص في الملف. استخدم قارئ الصور.")
+        raise NoText("لا يوجد نص في الملف. استخدم قارئ الصور.")
     return PDFPlan(tuple(rows), gpa, hours)
 
 

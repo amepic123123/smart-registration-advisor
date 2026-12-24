@@ -35,6 +35,7 @@ def _load_key(path):
 def create_app(config=None):
     from advice import advice
     from auth import auth
+    from plans import plans
 
     config = config or {}
     app = Flask(__name__, instance_path=config.get("INSTANCE_PATH"))
@@ -46,6 +47,7 @@ def create_app(config=None):
     if not app.secret_key:
         app.secret_key = _load_key(instance / "secret_key")
 
+    app.register_blueprint(plans)
     app.register_blueprint(auth, cli_group=None)
     app.register_blueprint(advice)
     app.teardown_appcontext(close_db)
