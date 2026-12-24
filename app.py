@@ -59,7 +59,6 @@ def _migrate_advisor_schema(db):
                 db.execute("ALTER TABLE users_new RENAME TO users")
         finally:
             db.execute("PRAGMA foreign_keys = ON")
-    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS schedules_student_id_id ON schedules(student_id, id)")
 
 
 def create_app(config=None):

@@ -25,9 +25,10 @@ CREATE TABLE IF NOT EXISTS schedules (
     student_id INTEGER NOT NULL REFERENCES users(id),
     plan_id INTEGER NOT NULL,
     data TEXT NOT NULL,
-    FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id),
-    UNIQUE (student_id, id)
+    FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS schedules_owner ON schedules (student_id, id);
 
 -- Union advisor review requests (Article 18): created only when a student explicitly shares a schedule.
 -- Never holds student name, university number, grades, or GPA.

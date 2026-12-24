@@ -123,6 +123,7 @@ class AdvisorReviewTests(unittest.TestCase):
         self.assertIn("مراجعة اختيارية", inbox)
         detail = self.client.get("/advisor/reviews/1").text
         self.assertIn("مادة تجريبية", detail)
+        self.assertNotIn("شرط المعدل التراكمي لزيادة العبء", detail)
         for private in ("سارة التجريبية", "202699123", "student1", "DONE1", "مادة منجزة"):
             self.assertNotIn(private, inbox + detail)
 
@@ -169,9 +170,12 @@ class AdvisorReviewTests(unittest.TestCase):
         pending_page = self.client.get(schedule_url).text
         self.assertIn("يزيد عن 18 ساعة (21 ساعة) وبانتظار موافقة المرشد الأكاديمي", pending_page)
 
-        # Advisor sees overload flag and approves -> student page reflects approval.
+        # Advisor sees overload flag and GPA-condition confirmation, and approves -> student page reflects approval.
         self.as_user(4)
         self.assertIn("زيادة عبء (تلزم موافقة)", self.client.get("/advisor").text)
+        overload_detail = self.client.get("/advisor/reviews/1").text
+        self.assertIn("شرط المعدل التراكمي لزيادة العبء", overload_detail)
+        self.assertNotIn("3.00", overload_detail)
         self.assertEqual(self.post("/advisor/reviews/1", decision="approved", note="موافقة زيادة عبء").location, "/advisor/reviews/1")
 
         self.as_user(1)
@@ -287,6 +291,47 @@ class AdvisorReviewTests(unittest.TestCase):
                 db.execute("INSERT INTO reviews (student_id, schedule_id, hours, overload, status, note) VALUES (1, 1, 15, 0, 'pending', '')")
                 self.assertEqual(db.execute("SELECT username FROM users WHERE id = 1").fetchone()[0], "old_student")
                 self.assertEqual(db.execute("SELECT role FROM users WHERE username = 'reyad'").fetchone()[0], "advisor")
+
+    def test_repeated_course_grade_and_request_notes_hidden_from_advisor(self):
+        # Student has a D in TST1, repeats TST1, and has a missed preference note in card.notes.
+        plan = PDFPlan((PlanRow("TST1", "مادة تجريبية 1", 3, "D"),), 1.0, 3)
+        with self.app.app_context():
+            db = get_db()
+            dataset = save_dataset(db, COURSES, SECTIONS)
+            pid = save_plan(db, 1, dataset, plan)
+            save_plan(db, 1, dataset, plan, plan_id=pid, confirmed=True)
+        self.as_user(1)
+        page = self.post(
+            "/schedule/results",
+            hours="12",
+            type=["include_course", "day_off"],
+            value=["TST1", "sunday"],
+            kind=["condition", "preference"],
+        ).text
+        form = page.split('action="/schedules"')[1].split("</form>")[0]
+        shown = dict(re.findall(r'name="(hours|key|basis|agreed)" value="([^"]*)"', form))
+        res = self.post(
+            "/schedules",
+            **shown,
+            type=["include_course", "day_off"],
+            value=["TST1", "sunday"],
+            kind=["condition", "preference"],
+        )
+        self.assertEqual(res.status_code, 302)
+        schedule_url = res.location
+
+        # Student sees their own repeat note ("تقديرك") and missed preference note.
+        own_page = self.client.get(schedule_url).text
+        self.assertIn("تقديرك", own_page)
+        self.assertIn("لم يتحقق تفضيلك", own_page)
+
+        # After sharing, advisor sees the schedule courses/times ONLY — never "تقديرك" or request notes.
+        self.post(f"{schedule_url}/share")
+        self.as_user(4)
+        detail = self.client.get("/advisor/reviews/1").text
+        self.assertIn("مادة تجريبية 1", detail)
+        self.assertNotIn("تقديرك", detail)
+        self.assertNotIn("لم يتحقق تفضيلك", detail)
 
 
 if __name__ == "__main__":

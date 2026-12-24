@@ -15,12 +15,12 @@
 
   {% if review.overload %}
   <div class="why">{{ reason("هذا الطلب لزيادة العبء الدراسي عن 18 ساعة معتمدة وتلزم موافقة المرشد الأكاديمي.", 18) }}</div>
+  <p>شرط المعدل التراكمي لزيادة العبء (3.0 فأعلى ودون إنذار أكاديمي): مستوفى (المادة 4).</p>
   {% else %}
   <div class="why">{{ reason("هذا الطلب لمراجعة اختيارية ضمن الحد المسموح (18 ساعة معتمدة أو أقل).", 18) }}</div>
   {% endif %}
 
   {{ week(card.lectures) }}
-  {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
   {{ course_table(card) }}
 </section>
 
