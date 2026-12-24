@@ -22,9 +22,24 @@ class CannotClean(AIUnavailable):
 
 _LETTERS = str.maketrans("أإآٱىةؤئ", "اااايهوي")
 _DAY_NAMES = {"احد", "اثنين", "ثلاثاء", "اربعاء", "خميس", "جمعه", "سبت", *DAYS}
-_INTRODUCTION = re.compile(r"\b(?:اسمي|انا اسمي|معك|معكم|my name|name is|call me)\b")
-_LONG_NUMBER = re.compile(r"\d(?:[._/\-]*\d){4,}")
-_SPACED_NUMBER = re.compile(r"\b\d{1,4}(?:[\s._/\-]+\d{1,4}){2,}\b")  # such as 079 123 4567
+_INTRODUCTION = re.compile(r"اسمي|\bالاسم\b|\bمعكم?\b|\b(?:my name|name is|call me)\b")
+_CONTACT = re.compile(r"@|\b(?:gmail|hotmail|outlook|yahoo|icloud)\b|\.com\b")
+# "I am <word>" may be a name, so only these words may follow it.
+_I_AM = re.compile(r"\b(?:انا|i am|i['’]?m)\b[\W\d_]*([^\W\d_]+)")
+_AFTER_I_AM = set("""بدي بدنا بدنيش ما مش لا طالب طالبه حاب حابه عايز عايزه اريد ارغب محتاج محتاجه بحاجه بفضل افضل بحب بقدر عندي
+في سنه كمان خريج خريجه متوقع راسب راسبه ناجح ناجحه ملزم مجبر تحت على علي
+a an not free busy available taking looking trying hoping planning graduating working in on going interested able only""".split())
+_ENGLISH = set("""i a an the to of on at in is am are be no not any all and or my me we it if so do can have has had for from with
+want need like prefer please possible would could take taking give make get hours hour credit credits course courses class classes
+lecture lectures schedule before after until morning evening afternoon noon day days off free early late start end finish only
+this that these than then more less some same near sure one two three term semester week am pm""".split()) | set(DAYS)
+_TIME = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])")
+_DIGIT_RUN = re.compile(r"\d(?:[\W_]*\d)+")
+# How each Arabic letter is usually written in Latin letters, including chat spellings such as 7 for ح.
+_LATIN = {"ا": "[aeiou]*", "ء": "", "ب": "[bp]", "ت": "t", "ث": "(?:th|t|s)", "ج": "(?:dj|j|g)", "ح": "[h7]", "خ": "(?:kh|k|5)", "د": "d",
+          "ذ": "(?:th|dh|z|d)", "ر": "r", "ز": "z", "س": "[sc]", "ش": "(?:sh|ch)", "ص": "[s9]", "ض": "(?:dh|d)", "ط": "[t6]",
+          "ظ": "(?:th|dh|z|d)", "ع": "[aeiou3]*", "غ": "(?:gh|g)", "ف": "(?:ph|f|v)", "ق": "(?:gh|q|k|g)", "ك": "[kc]", "ل": "l",
+          "م": "m", "ن": "n", "ه": "h?", "و": "[ouwv]+", "ي": "[aeiyj]+"}
 
 
 def _normal(text):
@@ -35,29 +50,56 @@ def _normal(text):
     return text.translate(_LETTERS)
 
 
+def _same_name(arabic, latin):
+    """Could these two words be one name in two alphabets?"""
+    letters = [_LATIN[c] for c in arabic.removeprefix("ال") if c in _LATIN]
+    pattern = "[aeiou]*".join(f"(?:{letter})+" if letter[-1:] not in ("*", "+", "?", "") else letter for letter in letters)
+    return bool(re.search("[a-z]", pattern)) and bool(re.fullmatch(f"(?:[ae]l)?[aeiou]*{pattern}[aeiou]*h?", latin))
+
+
 def clean(text, name, number, course_codes=()):
     """Return the text without anything that identifies the student, or raise CannotClean."""
-    text = _normal(text)
+    text, name = _normal(text), _normal(name)
     if len(text) > MAX_TEXT:
         raise CannotClean("text too long")
     if _INTRODUCTION.search(text):
         raise CannotClean("the student introduces themselves")
     text = re.sub(r"\S+@\S+", " ", text)
-    number = re.sub(r"\W", "", _normal(number))
+    if _CONTACT.search(text):
+        raise CannotClean("contact details")
+
+    number = re.sub(r"[\W_]", "", _normal(number))
     codes = {_normal(code) for code in course_codes} - {number}
     if number:
-        text = re.sub(r"[\s._/\-]*".join(map(re.escape, number)), " ", text)
+        text = re.sub(r"[\W_]*".join(map(re.escape, number)), " ", text)
     # Every other long number goes too, including phones, unless it is exactly a known course code.
-    text = _LONG_NUMBER.sub(lambda m: m[0] if m[0] in codes else " ", text)
-    text = _SPACED_NUMBER.sub(lambda m: " " if len(re.sub(r"\D", "", m[0])) >= 7 else m[0], text)
-    for part in re.findall(r"\w+", _normal(name)):
-        bare = part.removeprefix("ال")
-        found = re.compile(rf"\b(?:[وبلفك]|يا)?(?:ال)?{re.escape(bare)}\b")
-        if len(bare) < 2 or not found.search(text):
-            continue
-        if bare in _DAY_NAMES:
+    text = re.sub(r"\d{5,}", lambda m: m[0] if m[0] in codes else " ", text)
+    rest = re.sub(r"\d{5,}", "x", _TIME.sub("x", text))
+    if any(len(re.sub(r"\D", "", run)) >= 7 for run in _DIGIT_RUN.findall(rest)):
+        raise CannotClean("this may be a phone number")
+
+    parts = [part.removeprefix("ال") for part in re.findall(r"[^\W\d_]+", name)]
+    parts = sorted((part for part in parts if len(part) > 1), key=len, reverse=True)
+    if parts:
+        # Letters end a name, not \b, so sara_1 and joined names are found too.
+        any_part = "|".join(map(re.escape, parts))
+        found = re.compile(rf"(?<![^\W\d_])(?:[وفبلك]|يا|ال)*(?:(?:ال)?(?:{any_part}))+(?![^\W\d_])")
+        if _DAY_NAMES & set(parts) and found.search(text):
             raise CannotClean("the student's name is also a day")
         text = found.sub(" ", text)
+    latin_words = set(re.findall(r"[a-z][a-z0-9]*", text)) - _ENGLISH
+    arabic_words = {re.sub(r"^(?:[وفبلك]|يا)(?=\w{3})", "", word) for word in re.findall(r"[ء-ي]+", text)}
+    if any(len(word) > 20 for word in latin_words):  # also keeps the name patterns fast
+        raise CannotClean("unreadable word")
+    if any(_same_name(part, word) for part in parts for word in latin_words) or any(
+            _same_name(word, part) for part in parts if part.isascii() for word in arabic_words):
+        raise CannotClean("this may be the student's name in another alphabet")
+    if any(word not in _AFTER_I_AM for word in _I_AM.findall(text)):
+        raise CannotClean("the student may be introducing themselves")
+
+    digits = re.sub(r"\D", "", number)
+    if len(digits) > 4 and digits in re.sub(r"\D", "", text):
+        raise CannotClean("the university number is still there")
     return re.sub(r"\s+", " ", text).strip()
 
 

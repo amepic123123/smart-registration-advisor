@@ -24,7 +24,9 @@ class CleanTest(unittest.TestCase):
     def test_identity_is_removed(self):
         for text in ("أنا سارة الخطيب بدي 15 ساعة", "انا ساره بدي 15 ساعة", "لسارة 15 ساعة", "سـارة بدي 15 ساعة", "سَارَة 15 ساعة",
                      "رقمي 202110456 بدي 15 ساعة", "رقمي ٢٠٢١١٠٤٥٦ بدي 15 ساعة", "2021-10-456 15 ساعة", "2 0 2 1 1 0 4 5 6 و 15 ساعة",
-                     "20\u200b2110456 15 ساعة", "sara@uni.example 15 ساعة", "0791234567 بدي 15 ساعة", "+962 79 123 4567 بدي 15 ساعة"):
+                     "20\u200b2110456 15 ساعة", "sara@uni.example 15 ساعة", "0791234567 بدي 15 ساعة",
+                     "للخطيب 15 ساعة", "ولسارة 15 ساعة", "سارة_1 15 ساعة", "سارةالخطيب 15 ساعة", "2,0,2,1,1,0,4,5,6 و 15 ساعة",
+                     "2021 (10) 456 و 15 ساعة", "202–110–456 و 15 ساعة"):
             with self.subTest(text=text):
                 sent = clean(text, NAME, NUMBER)
                 self.assertIn("15 ساعه", sent)
@@ -37,11 +39,17 @@ class CleanTest(unittest.TestCase):
         self.assertEqual(clean("بين 9 10 11", NAME, NUMBER), "بين 9 10 11")
         self.assertNotIn("1910011100", clean("بدي مادة 1910011100", NAME, NUMBER))
         self.assertNotIn(NUMBER, clean(f"مادة {NUMBER}", NAME, NUMBER, [NUMBER]))
+        for text in ("I want 15 hours, no class at 8 and Thursday off if possible", "8:00 - 9:30, 11:00 - 12:30", "انا طالب سنه ثانيه",
+                     "I'm free on Sunday"):
+            self.assertEqual(clean(text, NAME, NUMBER), text.lower())
         self.assertIn("10:30", clean("بعد 10:30 وقبل 14:00", NAME, NUMBER))
 
     def test_nothing_is_sent_when_unsure(self):
         for text, name in (("اسمي ليلى بدي 15 ساعة", NAME), ("My name is Lina, 15 hours", NAME),
-                           ("بدي الخميس فاضي", "خميس علي"), ("ا" * 1001, NAME)):
+                           ("بدي الخميس فاضي", "خميس علي"), ("sara wants 15 hours", NAME), ("15 hours, Al-Khateeb", NAME),
+                           ("ahmed 15", NAME), ("سارة 15 ساعة", "Sara Khatib"), ("محمد 15 ساعة", "Mohammad Ali"), ("انا لولو بدي 15", NAME),
+                           ("I'm Lulu, 15 hours", NAME), ("sara @ uni.example", NAME), ("sara at gmail dot com", NAME),
+                           ("+962 79 123 4567 بدي 15", NAME), ("(079) 123,45,67", NAME), ("a" * 1000, NAME), ("079:12:34:56:7", NAME), ("ا" * 1001, NAME)):
             with self.subTest(text=text[:20]), self.assertRaises(CannotClean):
                 clean(text, name, NUMBER)
 
