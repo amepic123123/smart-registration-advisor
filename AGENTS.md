@@ -18,9 +18,9 @@ Student data means: name, university number, uploaded plan, grades, GPA, hours, 
 
 ## Design
 
-A timetable is a grid, and so is tatreez cross-stitch: the stitched week is the one bold element, everything else stays quiet.
+Calm and precise: white space, one deep blue, one typeface, no decoration. Colour means something or is not used.
 
-- Extend `templates/base.html` and use the classes in `static/style.css`: `panel` for forms, `button`, `part` for page sections, `rules` for lists with a source on the side. Use the colour variables, never new hex colours in templates.
+- Extend `templates/base.html` and use what is in `static/style.css`: `panel` for forms, `button`, `part` for page sections, plain tables for lists with a source. Use the colour variables, never new hex colours in templates.
 - Show any schedule with the `week` macro in `templates/_week.html`.
 - Arabic first, right to left, Western digits. Check every page at 390px wide, in light and dark mode.
 - Fonts, scripts and images are served from `static/`. Nothing loads from outside.

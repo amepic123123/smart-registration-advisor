@@ -1,41 +1,45 @@
 {% extends "base.html" %}
 {% from "_week.html" import week %}
-{# Made-up lecture times with no course names, so nobody mistakes the example for real courses. #}
-{% set example = [
-  {"id": "0-0", "colour": 1, "day": 1, "start": 570, "end": 660, "label": "9:30"},
-  {"id": "0-1", "colour": 1, "day": 3, "start": 570, "end": 660, "label": "9:30"},
-  {"id": "1-0", "colour": 2, "day": 0, "start": 750, "end": 840, "label": "12:30"},
-  {"id": "1-1", "colour": 2, "day": 2, "start": 750, "end": 840, "label": "12:30"},
-  {"id": "2-0", "colour": 3, "day": 1, "start": 660, "end": 750, "label": "11:00"},
-  {"id": "2-1", "colour": 3, "day": 3, "start": 660, "end": 750, "label": "11:00"},
-  {"id": "3-0", "colour": 4, "day": 0, "start": 540, "end": 630, "label": "9:00"},
-  {"id": "3-1", "colour": 4, "day": 2, "start": 540, "end": 630, "label": "9:00"},
-  {"id": "4-0", "colour": 5, "day": 1, "start": 780, "end": 870, "label": "13:00"},
-  {"id": "4-1", "colour": 5, "day": 3, "start": 780, "end": 870, "label": "13:00"},
-] %}
+{# Made-up lectures named by letter, so nobody mistakes the example for real courses. #}
+{% set example = [] %}
+{% for name, days, start in [("مادة أ", [1, 3], 570), ("مادة ب", [0, 2], 750), ("مادة ج", [1, 3], 660), ("مادة د", [0, 2], 540), ("مادة ه", [1, 3], 780)] %}
+{% set course = loop.index0 %}
+{% for day in days %}{% set _ = example.append({"id": course ~ "-" ~ loop.index0, "name": name, "day": day, "start": start, "end": start + 90}) %}{% endfor %}
+{% endfor %}
 {% block hero %}
-<section class="hero">
+<section class="intro wrap">
+  <h1>جدول يلتزم بكل قواعد التسجيل</h1>
+  <p>اكتب ما تريده بكلماتك. يقترح المرشد حتى 3 جداول لهذا الفصل، ومع كل اختيار سببه ومصدره في دليل التسجيل.</p>
+  {% if not g.user %}
+  <div class="start">
+    <a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a>
+    <a href="{{ url_for('auth.login') }}">عندي حساب</a>
+  </div>
+  {% endif %}
+</section>
+<div class="stage">
   <div class="wrap">
-    <div>
-      <h1>جدولك من جملة واحدة</h1>
-      <p class="sentence">بدي أسجل <button type="button" id="hours" aria-pressed="true">15 ساعة</button> هالفصل، وما بدي <button type="button" id="early" aria-pressed="true">محاضرات الساعة 8</button>، <button type="button" id="thursday" aria-pressed="true">والخميس فاضي إذا بتقدر</button></p>
-      <p class="hint" id="hint" hidden>هذا مثال. اضغط على أي طلب لتلغيه، وراقب الجدول.</p>
-    </div>
-    <div class="show">
-      {% call week(example) %}
-      <div class="off on" id="early-off" style="grid-area: 2 / 2 / 4 / -1"></div>
-      <div class="off on" id="thursday-off" style="grid-area: 2 / 6 / -1 / 7">فاضي</div>
-      {% endcall %}
-      <p class="result" id="result" aria-live="polite"><b>5 مواد، 15 ساعة.</b> لا محاضرات تبدأ الساعة 8، والخميس فاضٍ.</p>
-    </div>
-    <div class="start">
-      {% if not g.user %}
-      <a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a>
-      <a href="{{ url_for('auth.login') }}">عندي حساب</a>
-      {% endif %}
+    <div class="demo">
+      <div class="ask">
+        <h2>مثال على طلب</h2>
+        <blockquote>بدي أسجل 15 ساعة هالفصل، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر</blockquote>
+      </div>
+      <div class="understood">
+        <h2>ما فهمه المرشد</h2>
+        <label class="wish"><span>15 ساعة معتمدة</span><small>شرط</small><input type="checkbox" role="switch" id="hours" checked></label>
+        <label class="wish"><span>لا محاضرات الساعة 8</span><small>شرط</small><input type="checkbox" role="switch" id="early" checked></label>
+        <label class="wish"><span>الخميس فاضٍ</span><small>تفضيل</small><input type="checkbox" role="switch" id="thursday" checked></label>
+        <p class="result" id="result" aria-live="polite"><b>5 مواد، 15 ساعة.</b> لا محاضرات تبدأ الساعة 8، والخميس فاضٍ.</p>
+      </div>
+      <div class="answer">
+        {% call week(example) %}
+        <div class="off on" id="early-off" style="grid-area: 2 / 2 / 4 / -1"></div>
+        <div class="off on" id="thursday-off" style="grid-area: 2 / 6 / -1 / 7">فاضٍ</div>
+        {% endcall %}
+      </div>
     </div>
   </div>
-</section>
+</div>
 {% endblock %}
 {% block content %}
 <section class="part">
@@ -43,32 +47,34 @@
   <ol class="steps">
     <li><h3>ارفع خطتك</h3><p>ملف PDF أو صورة، كما هي عندك.</p></li>
     <li><h3>راجع ما قرأناه</h3><p>نسألك عن كل ما لم يتضح، ولا نستخدم شيئًا قبل أن تؤكده.</p></li>
-    <li><h3>اعرف المتاح لك</h3><p>كل مادة مسموحة أو ممنوعة، مع السبب ومصدره في دليل التسجيل.</p></li>
-    <li><h3>اكتب طلبك</h3><p>بالعربية أو الإنجليزية، ونقترح حتى 3 جداول.</p></li>
+    <li><h3>اعرف المتاح لك</h3><p>كل مادة مسموحة أو ممنوعة، مع السبب والمصدر.</p></li>
+    <li><h3>اكتب طلبك</h3><p>بالعربية أو الإنجليزية، ثم قارن بين الجداول.</p></li>
   </ol>
 </section>
-<section class="part">
+<section class="part split">
   <h2>تسع قواعد نفحصها قبل أن ترى أي جدول</h2>
-  <dl class="rules">
-    {% for rule, article in [
-      ("نجحت في المتطلب السابق", "المادة 6"),
-      ("المتطلب المتزامن معك أو أنهيته", "المادة 7"),
-      ("لا تتعارض محاضرتان ولو بدقيقة", "المادة 9"),
-      ("الساعات ضمن الحد المسموح لك", "المواد 3 و4 و5"),
-      ("في الشعبة مقعد شاغر", "المادة 10"),
-      ("المادة مطروحة هذا الفصل", "المادة 8"),
-      ("لا تعيد مادة نجحت فيها بعلامة C أو أعلى", "المادة 12"),
-      ("شعبة واحدة لكل مادة", "المادة 10"),
-      ("مادتان صعبتان على الأكثر", "المادة 11"),
-    ] %}
-    <div><dt>{{ rule }}</dt><dd>{{ article }}</dd></div>
-    {% endfor %}
-  </dl>
+  <table>
+    <thead><tr><th scope="col">القاعدة</th><th scope="col">في دليل التسجيل</th></tr></thead>
+    <tbody>
+      {% for rule, article in [
+        ("النجاح في المتطلب السابق", "المادة 6"),
+        ("المتطلب المتزامن في الجدول نفسه أو أنهيته", "المادة 7"),
+        ("لا تتعارض محاضرتان ولو بدقيقة", "المادة 9"),
+        ("الساعات ضمن الحد المسموح لك", "المواد 3 و4 و5"),
+        ("في الشعبة مقعد شاغر", "المادة 10"),
+        ("المادة مطروحة هذا الفصل", "المادة 8"),
+        ("لا تعيد مادة نجحت فيها بعلامة C أو أعلى", "المادة 12"),
+        ("شعبة واحدة لكل مادة", "المادة 10"),
+        ("مادتان صعبتان على الأكثر", "المادة 11"),
+      ] %}
+      <tr><th scope="row">{{ rule }}</th><td>{{ article }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </section>
-<section class="part private">
+<section class="part split private">
   <h2>خطتك لك وحدك</h2>
-  <p>لا يراها طالب آخر ولا مسؤول التسجيل، واسمك ورقمك الجامعي لا يصلان إلى أي نموذج ذكاء اصطناعي.</p>
-  <p>المرشد يقترح ويشرح فقط. التسجيل يبقى عبر نظام الجامعة.</p>
+  <p>لا يراها طالب آخر ولا مسؤول التسجيل. واسمك ورقمك الجامعي لا يصلان إلى أي نموذج ذكاء اصطناعي.</p>
 </section>
 <script src="{{ url_for('static', filename='home.js') }}" defer></script>
 {% endblock %}

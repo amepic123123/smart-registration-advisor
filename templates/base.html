@@ -3,15 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#1b2250">
   <title>{% block title %}مرشد التسجيل الذكي{% endblock %}</title>
-  <link rel="icon" href="{{ url_for('static', filename='stitch/star.svg') }}">
+  <link rel="icon" href="{{ url_for('static', filename='mark.svg') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <header class="top">
     <div class="wrap">
-      <a class="brand" href="{{ url_for('home') }}">مرشد التسجيل</a>
+      <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='mark.svg') }}" width="32" height="32" alt="">مرشد التسجيل</a>
       <nav>
         {% if g.user %}
         <form method="post" action="{{ url_for('auth.logout') }}">
@@ -25,7 +24,7 @@
     </div>
   </header>
   {% block hero %}{% endblock %}
-  <div class="band"></div>
   <main class="wrap">{% block content %}{% endblock %}</main>
+  <footer class="foot"><div class="wrap">المرشد يقترح ويشرح فقط. التسجيل يبقى عبر نظام الجامعة.</div></footer>
 </body>
 </html>

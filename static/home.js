@@ -25,28 +25,28 @@ const week = document.querySelector(".week");
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 function draw() {
-  const on = id => $(id).getAttribute("aria-pressed") === "true";
+  const on = id => $(id).checked;
   const early = on("early"), thursday = on("thursday"), count = on("hours") ? 5 : 4;
   const plan = solve(count, s => s.every(m => !(early && m.start < 540) && !(thursday && m.day === 4)));
-  const wanted = new Map(plan.flatMap((s, c) => s.map((m, i) => [`${c}-${i}`, { ...m, colour: c + 1 }])));
+  const wanted = new Map(plan.flatMap((s, c) => s.map((m, i) => [`${c}-${i}`, m])));
   const old = new Map([...week.querySelectorAll(".lecture")].map(el => [el.dataset.id, [el, el.getBoundingClientRect()]]));
   for (const [id, [el]] of old) if (!wanted.has(id)) el.remove();
   for (const [id, m] of wanted) {
     const el = old.get(id)?.[0] ?? document.createElement("div");
     if (!old.has(id)) {
-      el.className = `lecture m${m.colour}`;
+      el.className = "lecture";
       el.dataset.id = id;
-      el.append(document.createElement("span"));
+      el.append(`مادة ${"أبجده"[id[0]]}`, document.createElement("time"));
       week.append(el);
     }
-    el.firstElementChild.textContent = `${Math.floor(m.start / 60)}:${String(m.start % 60).padStart(2, "0")}`;
+    el.lastElementChild.textContent = `${Math.floor(m.start / 60)}:${String(m.start % 60).padStart(2, "0")}`;
     el.style.gridColumn = m.day + 2;
     el.style.gridRow = `${(m.start - FIRST) / 30 + 2} / ${(m.end - FIRST) / 30 + 2}`;
   }
   if (!calm.matches) for (const [id, [el, was]] of old) {
     if (!wanted.has(id)) continue;
     const now = el.getBoundingClientRect(), x = was.left - now.left, y = was.top - now.top;
-    if (x || y) el.animate([{ transform: `translate(${x}px, ${y}px)`, zIndex: 1 }, { transform: "none", zIndex: 1 }], { duration: 550, easing: "cubic-bezier(.3, 1.2, .4, 1)" });
+    if (x || y) el.animate([{ transform: `translate(${x}px, ${y}px)`, zIndex: 1 }, { transform: "none", zIndex: 1 }], { duration: 420, easing: "cubic-bezier(.2, .8, .2, 1)" });
   }
   $("early-off").classList.toggle("on", early);
   $("thursday-off").classList.toggle("on", thursday);
@@ -55,8 +55,5 @@ function draw() {
   $("result").replaceChildren(total, ` ${early ? "لا محاضرات تبدأ الساعة 8" : "محاضرات الساعة 8 مقبولة"}، ${thursday ? "والخميس فاضٍ" : "والخميس فيه دوام"}.`);
 }
 
-for (const id of ["hours", "early", "thursday"]) $(id).addEventListener("click", ({ currentTarget: b }) => {
-  b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
-  draw();
-});
-$("hint").hidden = false;
+for (const id of ["hours", "early", "thursday"]) $(id).addEventListener("change", draw);
+draw(); // browsers may restore old switch positions on reload
