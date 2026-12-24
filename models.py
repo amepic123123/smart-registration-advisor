@@ -15,6 +15,7 @@ class Course:
     corequisites: tuple[str, ...] = ()
     min_completed_hours: int = 0  # "90CH" in the prerequisites column
     requirement: str | None = None  # plan group such as electives, when the file gives one
+    plan_only: bool = False  # another major's course: only for students whose plan lists it
 
 
 @dataclass(frozen=True)
