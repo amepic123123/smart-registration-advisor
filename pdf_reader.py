@@ -159,17 +159,15 @@ def _report_rows(line, following, equivalents, in_table):
             unclear.append("code")
         if not cell(following, .46, .535) and not cell(following, .08, .245):
             extra = cell(following, .245, .46)
-            if "مك" in title:
-                title.remove("مك")
-                # Equivalent courses are listed again in a reverse index.
+            words = [t for t in title if t.replace(".", "") != "مك"]
+            if words != title:
+                title = words
+                # The number under "مك" is an equivalent course. It only tells which rows the reverse index repeats.
                 links = [t for t in extra if re.fullmatch(r"\d{9,10}", t)]
-                if len(links) == 1:
-                    if (links[0], code) in equivalents:
-                        continue
-                    equivalents.add((code, links[0]))
-                    extra.remove(links[0])
-                else:
-                    unclear.append("code")
+                if any((link, code) in equivalents for link in links):
+                    continue
+                equivalents.update((code, link) for link in links)
+                extra = [t for t in extra if t not in links]
             title.extend(extra)
         if not title or any("�" in t or "?" in t for t in title):
             unclear.append("name")
