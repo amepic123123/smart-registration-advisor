@@ -8,12 +8,17 @@ import os
 import re
 import subprocess
 import unicodedata
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from difflib import SequenceMatcher
 from io import BytesIO
 from pathlib import Path
 from statistics import median
 
 from PIL import Image, ImageFilter, ImageOps
 
+from condition import detect_major, load_advisory_plans
 from models import Group, PlanRow
 from ocr_reader import TableNotFound
 from pdf_reader import PDFPlan, _DIGITS, _LIMIT
@@ -267,16 +272,17 @@ def _prepare_for_ocr(crop: Image.Image) -> Image.Image:
 
 def _ocr_crops(crops: list[Image.Image]) -> list[str]:
     """Run one batched local Tesseract ara+eng pass across all isolated course box crops."""
-    if not crops:
-        return []
-    pages = [_prepare_for_ocr(crop) for crop in crops]
+    return _tesseract([_prepare_for_ocr(crop) for crop in crops], 6) if crops else []
+
+
+def _tesseract(pages, psm, timeout=25) -> list[str]:
     stream = BytesIO()
     pages[0].save(stream, "TIFF", save_all=True, append_images=pages[1:])
     command = [
         "tesseract", "stdin", "stdout",
         "--tessdata-dir", str(_DATA),
         "-l", "ara+eng",
-        "--psm", "6",
+        "--psm", str(psm),
         "-c", "tessedit_create_tsv=1",
     ]
     try:
@@ -286,13 +292,13 @@ def _ocr_crops(crops: list[Image.Image]) -> list[str]:
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             env=dict(os.environ, OMP_THREAD_LIMIT="1"),
-            timeout=25,
+            timeout=timeout,
             check=True,
         )
     except (OSError, subprocess.SubprocessError):
         raise ValueError("تعذرت قراءة نصوص شجرة الخطة.") from None
 
-    words = [[] for _ in crops]
+    words = [[] for _ in pages]
     for line in result.stdout.decode(errors="ignore").splitlines():
         parts = line.split("\t", 11)
         if len(parts) == 12 and parts[0] == "5":
@@ -416,6 +422,63 @@ def _place(box, size) -> str:
     return f"{('أعلى', 'وسط', 'أسفل')[min(2, int(y * 3))]} الصورة {('يسارًا', 'في المنتصف', 'يمينًا')[min(2, int(x * 3))]}"
 
 
+def _second_look(crops) -> list[str]:
+    """Read the unclear boxes again, one colour at a time. Noisy, so it only feeds a guess the student confirms."""
+    if not crops:
+        return []
+
+    def pages(channel):
+        out = []
+        for crop in crops:
+            w, h = crop.size
+            inner = crop.crop((w // 14, h // 14, max(w // 14 + 1, w - w // 14), max(h // 14 + 1, h - h // 14)))
+            grey = inner.convert("L") if channel == 3 else inner.getchannel(channel)
+            if median(grey.tobytes()) < 155:
+                grey = ImageOps.invert(grey)
+            scale = max(1, round(120 / grey.height))
+            grey = ImageOps.autocontrast(grey, cutoff=1).resize((grey.width * scale, grey.height * scale), Image.Resampling.LANCZOS)
+            out.append(ImageOps.expand(grey, 20, 255))
+        return out
+
+    def look(job):
+        channel, psm = job
+        try:
+            return _tesseract(pages(channel), psm, timeout=12)
+        except ValueError:
+            return [""] * len(crops)
+
+    with ThreadPoolExecutor(4) as pool:
+        found = list(pool.map(look, [(channel, psm) for channel in range(4) for psm in (6, 11)]))
+    return [" ".join(texts) for texts in zip(*found)]
+
+
+def _guesses(texts, catalog, seen) -> list[str]:
+    """The likeliest course number for each unread box, or "". No course is guessed twice."""
+    majors = load_advisory_plans()["majors"]
+    major = majors.get(detect_major(seen, catalog)[0])
+    codes = {c["code"] for year in major["years"].values() for c in year["courses"]} | set(major["elective_codes"]) if major else set(catalog)
+    words = {code: _words(catalog[code].name) - {"في"} for code in codes - set(seen)
+             if code in catalog and not names_lab(catalog[code].name)}
+    count = Counter(w for ws in words.values() for w in ws)
+    scores = []
+    for i, text in enumerate(texts):
+        norm = _norm(text)
+        read = _words(norm + "".join(f" {ar}" for eng, ar in _ENGLISH_HINTS.items() if re.search(rf"(?<![a-z]){re.escape(eng)}(?![a-z])", norm)))
+        for code, ws in words.items():
+            got = total = 0.0
+            for w in ws:
+                weight = 1 / count[w]  # a word many courses share says little
+                near = max((SequenceMatcher(None, w, r).ratio() for r in read), default=0)
+                total += weight
+                got += weight * near if near >= (1 if w.isdigit() else 0.65) else 0
+            scores.append((got / total if total else 0, code, i))
+    best = [""] * len(texts)
+    for score, code, i in sorted(scores, key=lambda s: (-s[0], s[1])):
+        if score >= 0.5 and not best[i] and code not in best:
+            best[i] = code
+    return best
+
+
 def labs_of(course, catalog) -> list:
     return [lab for code in course.corequisites if (lab := catalog.get(code)) and "مختبر" in _norm(lab.name)]
 
@@ -433,8 +496,8 @@ def read_tree(path, catalog: dict) -> PDFPlan:
     texts = _ocr_crops(crops)
 
     rows_by_code = {}
-    unmatched = []
-    for box, raw_text, mark in zip(boxes, texts, marks):
+    unmatched, unread = [], []
+    for box, crop, raw_text, mark in zip(boxes, crops, texts, marks):
         if _is_skip_label(raw_text) and (_norm(raw_text) or not mark):
             continue
         course, has_lab = _match_course(raw_text, catalog)
@@ -444,6 +507,7 @@ def read_tree(path, catalog: dict) -> PDFPlan:
             if mark:
                 read = f"، قرأنا «{raw_text.strip()[:100]}»" if raw_text.strip() else ""
                 unmatched.append(PlanRow("", _place(box, image.size) + read, None, grade, studying, ("code", "hours")))
+                unread.append((crop, raw_text))
             continue
         for c in (course, *(labs_of(course, catalog) if has_lab else ())):
             prev = rows_by_code.get(c.code)
@@ -453,6 +517,9 @@ def read_tree(path, catalog: dict) -> PDFPlan:
 
     if not rows_by_code and not unmatched:
         raise TableNotFound()
+    looks = _second_look([crop for crop, _ in unread])
+    guesses = _guesses([f"{text} {look}" for (_, text), look in zip(unread, looks)], catalog, list(rows_by_code))
+    unmatched = [replace(row, guess=guess) for row, guess in zip(unmatched, guesses)]
 
     # Include known university courses as untaken rows so lists_all still allows them
     # until the student marks them completed on the review screen.

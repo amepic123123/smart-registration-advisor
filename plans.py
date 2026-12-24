@@ -174,7 +174,7 @@ def _box_answers(plan, catalog):
                 raise ValueError
             course = catalog[choice]
             for c in (course, *(labs_of(course, catalog) if names_lab(row.name) else ())):
-                added.append(replace(row, code=c.code, name=c.name, hours=c.hours, unclear=()))
+                added.append(replace(row, code=c.code, name=c.name, hours=c.hours, unclear=(), guess=""))
     picked = {row.code: row for row in added}  # a picked course replaces its own unmarked box
     return tuple(r for r in rows if r.code not in picked or r.grade or r.in_progress) + tuple(
         r for r in picked.values() if not any(o.code == r.code and (o.grade or o.in_progress) for o in rows))
@@ -320,10 +320,11 @@ def review(plan_id):
     questions = [] if confirmed else [q for item in matches for q in item.questions]
     boxes, box_choices = [], []
     if plan.is_tree and not confirmed:
+        known = {**_it_majors(), **raw_catalog}
         boxes = [(i, r) for i, r in enumerate(plan.rows) if not r.code]
         questions = [q for q in questions if plan.rows[q.row_index].code]
         marked = {r.code for r in plan.rows if r.grade or r.in_progress}
-        box_choices = sorted((c for c in {**_it_majors(), **raw_catalog}.values() if c.code not in marked), key=lambda c: c.name) if boxes else []
+        box_choices = sorted((c for c in known.values() if c.code not in marked), key=lambda c: c.name) if boxes else []
     outside = sum(1 for m in matches if not m.course and not m.questions and (m.row.grade or m.row.in_progress)
                   and not _is_uni_extra(m.row.code))
     uni_comp, uni_elec = university_courses(catalog) if plan.is_tree else ([], [])

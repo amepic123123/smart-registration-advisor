@@ -323,6 +323,22 @@ class TreePlanWebFlowTests(unittest.TestCase):
         self.assertEqual([rows[c].grade for c in ("1910011100", "1910011101", "110108103")], ["P"] * 3)
         self.assertTrue(rows["1910011110"].in_progress)
 
+    def test_unread_boxes_get_a_guess_the_student_must_confirm(self):
+        spec = [(100, 100, 260, 156, LAVENDER, "red"), (320, 100, 480, 156, PLUM, "red"), (540, 100, 700, 156, PLUM, "red"),
+                (760, 100, 920, 156, LAVENDER, "red"), (100, 260, 260, 316, LAVENDER, None), (320, 260, 480, 316, LAVENDER, None)]
+        buf = BytesIO()
+        _make_tree_image(spec).save(buf, "PNG")
+        with patch("plans.read_image", side_effect=TableNotFound()), \
+                patch("tree_reader._ocr_crops", return_value=["مبادئ إحصاء", "", "", "", "الرياضيات المتقطعة", ""]), \
+                patch("tree_reader._second_look", return_value=["نظم التشعيل", "زقققق", "نظم التشغيل 05"]):
+            url = self.post("/plan", file=(BytesIO(buf.getvalue()), "tree.png")).location
+        page = self.client.get(url).text
+        self.assertEqual(page.count("<mark>تخميننا</mark>"), 1)  # noise gets no guess, and no course is guessed twice
+        self.assertEqual(re.findall(r'<option value="(\d{9,})" selected>', page), ["1910011431"])
+        with self.app.app_context():  # a guess alone is never used as a finished course
+            self.assertNotIn("1910011431", {r.code for r in load_plan(get_db(), 1, int(url.rsplit("/", 1)[1]), review=True).rows})
+        self.assertIn('role="alert"', self.post(url, action="confirm", uni_done="yes").text)
+
     def test_a_word_that_fits_many_courses_names_none(self):
         names = ("توثيق البرمجيات", "تصميم البرمجيات", "فحص البرمجيات")
         catalog = {str(i): Course(str(i), name, 3, 3) for i, name in enumerate(names)}

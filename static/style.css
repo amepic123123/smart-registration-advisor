@@ -298,6 +298,8 @@ label textarea { min-height: 6.5rem; resize: vertical; }
 .check { display: flex; gap: .75rem; align-items: start; margin-bottom: 1rem; font-weight: 400; }
 .check input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin-top: .15rem; }
 
+.question mark { padding: 0 .4rem; border-radius: 4px; background: var(--mark); color: var(--on-mark); }
+
 /* Rate my condition */
 .verdict { margin-bottom: .25rem; font-size: 1.75rem; font-weight: 700; line-height: 1.5; }
 .verdict:is(.ahead, .on_track) { color: var(--good); }
