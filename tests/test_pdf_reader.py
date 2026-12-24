@@ -99,7 +99,7 @@ class PDFTests(unittest.TestCase):
                          + entry(84, "1234567892", "معفى***") + entry(96, "1234567893", "")
                          + entry(108, "1234567894", "ناجح", "٠") + entry(120, "1234567895", "د+"))
         self.assertEqual([(r.grade, r.in_progress, r.unclear) for r in plan.rows], [
-            ("F", True, ("grade",)), ("A+", False, ("grade",)), ("P", False, ("grade",)),
+            ("F", True, ("grade",)), ("A", False, ()), ("P", False, ("grade",)),
             (None, False, ("grade",)), ("P", False, ()), ("D+", False, ()),
         ])
 

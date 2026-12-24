@@ -67,6 +67,22 @@ class MatcherTests(unittest.TestCase):
         self.assertEqual(exact.course, A)
         self.assertFalse(exact.questions)
 
+    def test_no_question_when_nothing_is_unclear(self):
+        maths = Course("30101", "الرياضيات المتقطعة", 3, 2)
+        cat = {**CAT, maths.code: maths}
+        same = replace(ROW, code=maths.code, name="رياضيات متقطعة")
+        result, = match([same], cat)
+        self.assertEqual((result.course, result.row.name, result.questions), (maths, maths.name, ()))
+        for row in (replace(same, name="رياضيات متقدمة"), replace(same, hours=2), replace(same, unclear=("name",)),
+                    replace(same, name=A.name)):  # another subject, other hours, a blurred name, another course's name
+            self.assertTrue(match([row], cat)[0].questions, row)
+        far = PlanRow("99999", "تاريخ الفن", 3, "B")
+        self.assertEqual(match([far], CAT)[0].questions, ())
+        self.assertEqual(apply_answers(match([far], CAT), {}), (far,))
+        for row in (replace(far, unclear=("code",)), replace(far, code="9999O"), replace(far, name="مقدمة في الإحصا")):
+            self.assertEqual(match([row], CAT)[0].questions[0].field, "course")
+        self.assertEqual(match([replace(ROW, name=B.name, grade=None)], CAT)[0].questions, ())  # not taken yet
+
     def test_outside_stays_outside(self):
         outside = PlanRow("2O104", "مقدمة في الإحصا", 3, "P")
         result, = match([outside], CAT)

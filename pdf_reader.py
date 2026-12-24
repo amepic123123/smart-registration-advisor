@@ -119,6 +119,8 @@ def _report_grade(mark):
     if mark[0] in "+-":
         mark = mark[1:] + mark[0]
     grade = _symbol(mark)
+    if grade == "A+":
+        grade = "A"  # these reports go up to A+, the guide's scale (article 15) ends at A = 4.0
     return grade, False, grade not in _GRADES
 
 
@@ -132,11 +134,13 @@ def _report_rows(line, following, equivalents, in_table):
             return [_logical(t) for x, t in reversed(words) if left <= x-offset < right]
 
         code = "".join(cell(line, .46, .535))
-        credit = "".join(cell(line, .22, .245))
-        title = cell(line, .245, .46)
+        # The hours column moves a little between reports, so its number separates the title from the mark.
+        tail = " ".join(cell(line, .165, .245))
+        split = re.fullmatch(r"(\D*)(\d{1,2})(\D*)", tail)
+        rest, credit, mark = split.groups() if split else ("", "", tail)
+        title, mark = cell(line, .245, .46) + rest.split(), "".join(mark.split())
         if not (title or credit):
             continue
-        mark = "".join(cell(line, .165, .22))
         dated = any(re.fullmatch("20[0-9]{2}", w) for w in cell(line, .08, .16))
         if not (in_table or paired or dated):
             continue
@@ -145,7 +149,7 @@ def _report_rows(line, following, equivalents, in_table):
         if not re.fullmatch(r"\d{1,2}", credit) and not ((in_table or paired) and mark):
             continue
         unclear = []
-        if not re.fullmatch(r"\d{9,10}", code):
+        if not re.fullmatch(r"\d{7,10}", code):
             unclear.append("code")
         if not cell(following, .46, .535) and not cell(following, .08, .245):
             extra = cell(following, .245, .46)
