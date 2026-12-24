@@ -263,6 +263,8 @@ def read_image(path, table_box=None) -> PDFPlan:
     elif (sum(text in _GRADES for text, _ in readings[3]) * 2 < len(symbols)
           or not any(sure and text in _GRADES and text[0] in "ABF" for text, sure in readings[3])):
         readings[3] = [("", False)] * len(symbols)
+    else:  # a cell the two readers see differently is a question
+        readings[3] = [(text, sure and s in (None, text)) for (text, sure), s in zip(readings[3], symbols)]
     rows = []
     for row in zip(*readings[:5]):
         code, name, hours, grade, term = (text for text, _ in row)
