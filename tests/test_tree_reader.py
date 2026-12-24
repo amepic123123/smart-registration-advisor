@@ -106,8 +106,30 @@ class TreeReaderUnitTests(unittest.TestCase):
         uml, _ = _match_course("التطوير الكينوني للبرمجيات UML", self.catalog)
         self.assertEqual(uml.code, "2010031221")
 
-        os_course, _ = _match_course("نظم التشغيل OS", self.catalog)
-        self.assertEqual(os_course.code, "1910011431")
+        # Printed 9- or 10-digit course number takes strict precedence (never swapped by "Software").
+        testing, _ = _match_course("Software Testing 2010031410", self.catalog)
+        self.assertIsNotNone(testing)
+        self.assertEqual(testing.code, "2010031410")
+
+        design, _ = _match_course("Software Design 2010031332", self.catalog)
+        self.assertIsNotNone(design)
+        self.assertEqual(design.code, "2010031332")
+
+        # Leading zero on a 9-digit number still finds the catalog course.
+        discrete_zero, _ = _match_course("Discrete 0110101152", self.catalog)
+        self.assertIsNotNone(discrete_zero)
+        self.assertEqual(discrete_zero.code, "110101152")
+
+        # Unknown printed number must return None so a marked box becomes a question instead of guessing.
+        unknown_num, _ = _match_course("Software Unknown 2099999999", self.catalog)
+        self.assertIsNone(unknown_num)
+
+        # Removed broad hint "os" / "software" alone does not silently swap unrelated English titles.
+        os_only, _ = _match_course("Operating Systems", self.catalog)
+        self.assertIsNone(os_only)
+        os_numbered, _ = _match_course("Operating Systems 1910011431", self.catalog)
+        self.assertIsNotNone(os_numbered)
+        self.assertEqual(os_numbered.code, "1910011431")
 
     def test_read_tree_expands_labs_and_marks_passed_without_gpa(self):
         spec = [
@@ -124,7 +146,7 @@ class TreeReaderUnitTests(unittest.TestCase):
         # Row 1 RTL: (320->None), (100->red)
         ocr_labels = [
             "ضبط جودة البرمجيات",
-            "نظم التشغيل OS",
+            "نظم التشغيل 1910011431",
             "خوارزميات Algorithms",
             "مقدمة في البرمجة + مختبر c++",
             "تدريب ميداني",
@@ -137,7 +159,7 @@ class TreeReaderUnitTests(unittest.TestCase):
                 plan = read_tree(path, self.catalog)
 
         self.assertTrue(plan.is_tree)
-        self.assertTrue(plan.lists_all)
+        self.assertFalse(plan.lists_all)
         self.assertFalse(plan.uni_answered)
         self.assertIsNone(plan.printed_gpa)
         self.assertIsNone(plan.student_gpa)

@@ -21,19 +21,17 @@ from pdf_reader import PDFPlan, _DIGITS, _LIMIT
 _DATA = Path(__file__).resolve().with_name("tessdata")
 _FOLD = str.maketrans("أإآٱةى٠١٢٣٤٥٦٧٨٩", "ااااهي0123456789", "ـًٌٍَُِّْٰ")
 
-# Bilingual English labels commonly printed inside IT prerequisite tree boxes.
+# Specific English course labels commonly printed inside IT prerequisite tree boxes
+# (used only when no 9- or 10-digit course number is printed in the box).
 _ENGLISH_HINTS = {
     "c++": "مقدمه في البرمجه",
     "java": "برمجه كينونيه 1",
     "algorithms": "خوارزميات",
     "data structure": "تراكيب البيانات",
     "database": "مقدمه في قواعد البيانات",
-    "analysis": "تحليل وتصميم انظمه البرمجيات",
     "spm": "اداره مشاريع برمجيه",
-    "web": "برمجه وهندسه تطبيقات الانترنت",
     "uml": "التطوير الكينوني للبرمجيات",
     "vb": "برمجه مرئيه لهندسه البرمجيات",
-    "software": "اساسيات هندسه البرمجيات",
     "calculus": "تفاضل وتكامل 1",
     "calaulas": "تفاضل وتكامل 1",  # common typo in Etihad-IT tree graphic
     "linear": "جبر خطي 1",
@@ -41,8 +39,6 @@ _ENGLISH_HINTS = {
     "numerical": "طرق عدديه",
     "discrete": "رياضيات متقطعه",
     "logic": "التصميم المنطقي",
-    "os": "نظام التشغيل",
-    "network": "شبكات الحاسوب",
 }
 
 # Non-course labels (major banner, legend, section dividers) skipped when matching boxes.
@@ -333,10 +329,23 @@ def _is_skip_label(text: str) -> bool:
 
 
 def _match_course(raw_text: str, catalog: dict) -> tuple[object | None, bool]:
-    """Match an OCR box string to a catalog Course and detect whether it includes a '+ مختبر' lab."""
+    """Match an OCR box string to a catalog Course and detect whether it includes a '+ مختبر' lab.
+
+    If a 9- or 10-digit course number is printed, match strictly by that number (never guess by name).
+    """
     norm = _norm(raw_text)
     has_lab = ("مختبر" in norm) or ("+" in raw_text and "c++" not in norm)
-    # Expand any English subtitle hint into canonical Arabic words.
+
+    # 1. Printed 9- or 10-digit course number takes strict precedence.
+    num_match = re.search(r"(?<!\d)(\d{9,10})(?!\d)", norm)
+    if num_match:
+        printed = num_match.group(1)
+        for candidate in (printed, printed.lstrip("0")):
+            if candidate in catalog:
+                return catalog[candidate], has_lab
+        return None, has_lab
+
+    # 2. Fall back to name matching only when no 9- or 10-digit number is printed.
     augmented = norm
     for eng, ar in _ENGLISH_HINTS.items():
         if re.search(rf"(?<![a-z]){re.escape(eng)}(?![a-z])", norm):
@@ -369,7 +378,6 @@ def _match_course(raw_text: str, catalog: dict) -> tuple[object | None, bool]:
         recall = overlap / len(c_words)
         precision = overlap / max(len(q_words), 1)
         score = recall * 0.7 + precision * 0.3 + (0.05 if c_nums == q_nums and c_nums else 0.0)
-        # Prefer courses whose exact name is contained in augmented text.
         if c_norm in augmented:
             score += 0.35
         if score > best_score:
@@ -452,7 +460,7 @@ def read_tree(path, catalog: dict) -> PDFPlan:
         printed_gpa=None,
         printed_hours=None,
         groups=tuple(groups),
-        lists_all=True,
+        lists_all=False,  # unread boxes must never be hidden as outside the student's major
         is_tree=True,
         uni_answered=False,
         student_gpa=None,

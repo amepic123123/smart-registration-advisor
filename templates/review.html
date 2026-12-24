@@ -7,7 +7,7 @@
     <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
     {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
     <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
-    {% if plan.is_tree and not confirmed %}<p>قرأنا المواد المعلَّمة في شجرة خطتك كمواد منجزة (بلا علامات ولا معدل). راجعها وأضف ما أنجزته من متطلبات الجامعة، ويمكنك إدخال معدلك التراكمي اختياريًا.</p>{% endif %}
+    {% if plan.is_tree and not confirmed %}<p>قرأنا {{ plan.rows | length }} مادة من صورة شجرة خطتك (والمواد المعلَّمة منها مُسجَّلة كمنجزة بلا علامات ولا معدل). راجع القائمة وتأكّد من عدم نقص أي مادة أنجزتها، ثم أضف متطلبات الجامعة ويمكنك إدخال معدلك التراكمي اختياريًا.</p>{% endif %}
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </section>
