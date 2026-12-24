@@ -74,7 +74,7 @@ def upload():
             if not plan.rows:
                 raise TableNotFound()
         except TableNotFound:
-            error = "لم نجد جدول المواد كاملًا. قصّ الصورة حول الجدول مع عناوين الأعمدة ثم ارفعها مجددًا."
+            error = "لم نجد جدول المواد كاملًا. قصّ الصورة حول الجدول مع عناوين الأعمدة ثم ارفعها مجددًا. إن كانت خطتك من عمودين فارفع ملف PDF الأصلي، فلا نقرأ هذا الشكل من صورة."
         except (ValueError, OSError, subprocess.SubprocessError):
             error = "تعذّرت قراءة الملف. ارفع نسخة واضحة بصيغة PDF أو PNG أو JPEG."
         else:

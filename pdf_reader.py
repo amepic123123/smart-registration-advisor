@@ -69,7 +69,7 @@ def _course(line):
     code, title, credits, marks = cells
     code = "".join(code)
     hours = "".join(credits)
-    grade = "".join(marks) or None
+    grade = _symbol(_logical("".join(marks))) or None
     if not (title or code) or not (hours or grade):
         return None
     if not (re.search(r"\d", code) or re.fullmatch(r"\d{1,2}", hours) or grade in _GRADES):
@@ -95,6 +95,14 @@ def _logical(word):
     return unicodedata.normalize("NFKC", word)
 
 
+def _symbol(mark):
+    """The Arabic symbols أ ب ج د هـ are A B C D F. Anything else is returned as printed."""
+    letter = mark.replace("ـ", "")
+    if letter[:1] in ("+", "-"):
+        letter = letter[1:] + letter[0]
+    return letter.translate(str.maketrans("أبجده", "ABCDF")) if re.fullmatch("[أبجده][+-]?", letter) else mark
+
+
 def _report_grade(mark):
     mark = mark.replace("ـ", "")
     if mark == "ناجح":
@@ -110,7 +118,7 @@ def _report_grade(mark):
         return None, False, False
     if mark[0] in "+-":
         mark = mark[1:] + mark[0]
-    grade = mark.translate(str.maketrans("أبجده", "ABCDF")) if re.fullmatch("[أبجده][+-]?", mark) else mark
+    grade = _symbol(mark)
     return grade, False, grade not in _GRADES
 
 
