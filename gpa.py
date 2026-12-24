@@ -52,7 +52,9 @@ def _row_hours(row, catalog):
 
 
 def _resolve(rows, catalog=None):
-    """Apply Article 12 repeats in plan order: latest final mark wins; in-progress counts in neither."""
+    """Apply Article 12 repeats in plan order: latest final mark wins; in-progress counts in neither.
+
+    A mark on an in-progress row is the earlier attempt, and it counts until the new one is final."""
     final_grades = {}
     other_grades = {}
     hours_by_code = {}
@@ -60,18 +62,17 @@ def _resolve(rows, catalog=None):
 
     for row in rows:
         hours = _row_hours(row, catalog)
-        if hours is not None:
-            hours_by_code[row.code] = hours
-
         if row.in_progress:
             in_progress.add(row.code)
-            continue
 
         if "grade" in row.unclear or row.grade is None:
             continue
 
         grade = _check_grade(row.grade)
-        in_progress.discard(row.code)
+        if hours is not None:
+            hours_by_code[row.code] = hours
+        if not row.in_progress:
+            in_progress.discard(row.code)
         if grade in FINAL_GRADES:
             final_grades[row.code] = grade
         else:

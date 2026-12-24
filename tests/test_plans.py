@@ -1,3 +1,4 @@
+import shutil
 import unittest
 from dataclasses import replace
 from io import BytesIO
@@ -6,9 +7,12 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from app import create_app, get_db
+from importer import load_catalog
 from models import PlanRow
 from ocr_reader import TableNotFound
-from pdf_reader import NoText, PDFPlan
+from pdf_reader import NoText, PDFPlan, read_pdf
+from plan_matcher import match
+from plans import _totals
 from store import current_dataset, load_plan, save_dataset
 from tests.samples import COURSES, SECTIONS
 
@@ -141,3 +145,17 @@ class PlanTests(unittest.TestCase):
                 patch("plans.read_image", return_value=PLAN) as reader:
             self.assertEqual(self.upload().status_code, 302)
             self.assertFalse(reader.call_args.args[0].exists())
+
+
+@unittest.skipUnless(shutil.which("pdftotext"), "needs Poppler")
+class SampleTests(unittest.TestCase):
+    """The totals the brief gives for the organizers' sample plans."""
+
+    def test_totals_match_the_print(self):
+        pack = Path(__file__).resolve().parent.parent / "hackathon-student-pack"
+        for plan, catalog, gpa, hours in (("report-sample/plan-report.pdf", "report-sample/catalog.csv", 2.83, 110),
+                                          ("plans/s1001-plan.pdf", "catalog.csv", 2.87, 50)):
+            read, courses = read_pdf(pack / plan), load_catalog(pack / catalog)
+            totals, mismatch = _totals(read, courses)
+            self.assertEqual((totals.gpa, totals.completed_hours, mismatch), (gpa, hours, False))
+            self.assertEqual([q for m in match(read.rows, courses) for q in m.questions], [])

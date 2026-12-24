@@ -42,6 +42,7 @@
   {% endif %}
   <section class="part">
     <h2>المواد ({{ plan.rows|length }})</h2>
+    {% if outside %}<p>في خطتك {{ outside }} من المواد التي درستها أو تدرسها ليست في دليل المواد. نحسب ساعاتها وعلاماتها كما هي، ولا نقترحها عليك.</p>{% endif %}
     {% if not confirmed %}<p>افتح «تعديل» لتصحيح أي صف. حافظ على ترتيب المحاولات من الأقدم إلى الأحدث.</p>{% endif %}
     <table class="courses">
       <thead><tr><th scope="col">المادة</th><th scope="col">الساعات</th><th scope="col">العلامة</th></tr></thead>
@@ -99,6 +100,7 @@
       <button name="action" value="save" class="button recalc" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
       {% if mismatch %}
         <p role="alert">تختلف النتيجة عن الخطة المطبوعة. راجع العلامات والساعات، خصوصًا المواد المعادة.</p>
+        <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15). إذا كانت جامعتك تستخدم سلمًا آخر فقد يختلف المعدل قليلًا، ونعامل أ+ كأنها A.</p>
         <label class="difference"><input type="checkbox" name="accept_difference" value="yes" required> راجعت الفرق وأوافق على استخدام الحساب الجديد.</label>
       {% endif %}
       <button class="button" name="action" value="confirm">تأكيد خطتي</button>

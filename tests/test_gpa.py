@@ -151,6 +151,15 @@ class GpaTest(unittest.TestCase):
         self.assertEqual(three.gpa, 3.3)
         self.assertEqual(three.completed_hours, 3)
 
+    def test_hours_come_from_the_attempt_that_counts(self):
+        self.assertEqual(standing([row("TST101", "B", hours=3), row("TST101", None, hours=6)]).completed_hours, 3)
+
+    def test_failed_before_and_taking_it_again(self):
+        now = standing([row("TST101", "B"), row("TST102", "F", in_progress=True)])
+        self.assertEqual((now.gpa, now.completed_hours, now.in_progress), (1.5, 3, frozenset({"TST102"})))
+        asked = standing([row("TST101", "B"), row("TST102", "F", in_progress=True, unclear=("grade",))])
+        self.assertEqual((asked.gpa, asked.in_progress), (3.0, frozenset({"TST102"})))
+
     def test_non_final_or_in_progress_repeat_keeps_prior_grade(self):
         # Withdrawing from a repeat does not erase a prior final grade
         w_after_d = standing([row("TST101", "D"), row("TST101", "W")])

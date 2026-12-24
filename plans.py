@@ -163,6 +163,7 @@ def review(plan_id):
             if confirm and not error:
                 return redirect(url_for("plans.review", plan_id=plan_id))
     questions = [] if confirmed else [q for item in matches for q in item.questions]
-    return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed,
+    outside = sum(1 for m in matches if not m.course and not m.questions and (m.row.grade or m.row.in_progress))
+    return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside,
                            asked={(q.row_index, q.field) for q in questions},
                            totals=totals, mismatch=mismatch, grades=sorted(VALID_GRADES), error=error)
