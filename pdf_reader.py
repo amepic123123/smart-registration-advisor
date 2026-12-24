@@ -1,6 +1,7 @@
-"""Read the standard five-column study plan locally, without retaining headers."""
+"""Read standard and paired-column study plans locally, without retaining headers."""
 import re
 import subprocess
+import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,13 +33,13 @@ def _lines(page):
     line = []
     for y, x, text in sorted(words):
         if line and y - top > 3:
-            yield sorted(line)
+            yield top, sorted(line)
             line = []
         if not line:
             top = y
         line.append((x, text))
     if line:
-        yield sorted(line)
+        yield top, sorted(line)
 
 
 def _name(words):
@@ -82,11 +83,89 @@ def _course(line):
     return PlanRow(code, _name(title), hours, grade, unclear=tuple(unclear))
 
 
+def _logical(word):
+    # The report stores Arabic presentation forms in visual order. Reverse
+    # before expanding ligatures, keeping Latin and numeric tokens intact.
+    if re.search("[\ufb50-\ufdff\ufe70-\ufeff]", word):
+        word = word[::-1]
+    return unicodedata.normalize("NFKC", word)
+
+
+def _report_grade(mark):
+    mark = mark.replace("ـ", "")
+    if mark == "ناجح":
+        return "P", False, False
+    if mark in ("تدرس", "سردت"):
+        return None, True, False
+    if "تدرس" in mark:
+        # An earlier failure alongside a current attempt needs confirmation.
+        return ("F" if set(mark.split("/")) == {"ه", "تدرس"} else None), True, True
+    if "معفى" in mark:
+        return "P", False, True
+    if not mark:
+        return None, False, False
+    if mark[0] in "+-":
+        mark = mark[1:] + mark[0]
+    grade = mark.translate(str.maketrans("أبجده", "ABCDF")) if re.fullmatch("[أبجده][+-]?", mark) else mark
+    return grade, False, grade not in _GRADES
+
+
+def _report_rows(line, following, equivalents, in_table):
+    # A lone ID in a page header must never establish a course table.
+    paired = all(any(lo <= x < hi and re.fullmatch(r"[0-9O?\ufffd]{7,10}", t) for x, t in line)
+                 for lo, hi in ((.46, .535), (.916, .991)))
+    # Right half first. Each half has its own code, title, credits and grade.
+    for offset in (.456, 0):
+        def cell(words, left, right):
+            return [_logical(t) for x, t in reversed(words) if left <= x-offset < right]
+
+        code = "".join(cell(line, .46, .535))
+        credit = "".join(cell(line, .22, .245))
+        title = cell(line, .245, .46)
+        if not (title or credit):
+            continue
+        mark = "".join(cell(line, .165, .22))
+        dated = any(re.fullmatch("20[0-9]{2}", w) for w in cell(line, .08, .16))
+        if not (in_table or paired or dated):
+            continue
+        if not re.fullmatch(r"[0-9O?\ufffd]{7,10}", code) and not (in_table and dated and title and credit):
+            continue
+        if not re.fullmatch(r"\d{1,2}", credit) and not ((in_table or paired) and mark):
+            continue
+        unclear = []
+        if not re.fullmatch(r"\d{9,10}", code):
+            unclear.append("code")
+        if not cell(following, .46, .535) and not cell(following, .08, .245):
+            extra = cell(following, .245, .46)
+            if "مك" in title:
+                title.remove("مك")
+                # Equivalent courses are listed again in a reverse index.
+                links = [t for t in extra if re.fullmatch(r"\d{9,10}", t)]
+                if len(links) == 1:
+                    if (links[0], code) in equivalents:
+                        continue
+                    equivalents.add((code, links[0]))
+                    extra.remove(links[0])
+                else:
+                    unclear.append("code")
+            title.extend(extra)
+        if not title or any("�" in t or "?" in t for t in title):
+            unclear.append("name")
+        hours = int(credit) if re.fullmatch(r"\d{1,2}", credit) else None
+        if hours is None or hours > 6 or (hours == 0 and mark != "ناجح"):
+            unclear.append("hours")
+        grade, studying, uncertain = _report_grade(mark)
+        if uncertain or (not grade and not studying and dated):
+            unclear.append("grade")
+        yield PlanRow(code, " ".join(title), hours, grade, studying, tuple(unclear))
+
+
 def _parse(xml):
     pages = ET.fromstring(xml).findall(".//{*}page")
     if len(pages) > 20:
         raise ValueError("يتجاوز الملف 20 صفحة.")
     rows = []
+    equivalents = set()
     gpa = hours = None
     has_text = False
     for page in pages:
@@ -94,18 +173,27 @@ def _parse(xml):
             lines = list(_lines(page))
         except (ValueError, TypeError, ZeroDivisionError):
             raise ValueError("تعذرت قراءة مواضع النص.") from None
-        for line in lines:
+        in_table = False
+        for i, (y, line) in enumerate(lines):
             has_text = True
+            following = lines[i+1][1] if i+1 < len(lines) and lines[i+1][0] - y <= 10 else ()
+            pair = list(_report_rows(line, following, equivalents, in_table))
+            if pair:
+                in_table = True
+                rows.extend(pair)
+                continue
             row = _course(line)
             if row:
                 rows.append(row)
                 continue
             # Only read numbers directly beside their printed total labels.
-            for (_, number), (_, label) in zip(line, line[1:]):
-                label = label.strip(":")
+            labels = [s for _, t in line if (s := _logical(t).strip(":"))]
+            for number, label in zip(labels, labels[1:]):
                 if label in ("يمكارتلا", "التراكمي") and re.fullmatch(r"[0-4]\.\d{1,3}", number):
                     gpa = float(number)
                 if label in ("ةزجنملا", "المنجزة") and re.fullmatch(r"\d{1,3}", number):
+                    hours = int(number)
+                if label == "الساعات" and "التراكمي" in labels and re.fullmatch(r"\d{1,3}", number):
                     hours = int(number)
     if not has_text:
         raise ValueError("لا يوجد نص في الملف. استخدم قارئ الصور.")
