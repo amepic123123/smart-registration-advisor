@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_week.html" import week %}
-{% from "_parts.html" import reason, course_table, carry %}
+{% from "_parts.html" import reason, course_table, carry, load %}
 {% block title %}ابنِ جدولي{% endblock %}
 {% block content %}
 {% if step == "ask" or step == "confirm" %}
@@ -62,7 +62,7 @@
   {% for r in result.reasons %}<div class="why">{{ reason(r.text, r.article) }}</div>{% endfor %}
   {% if can_overload and not overload_mode %}
   <form method="post" action="{{ url_for('advice.results') }}">
-    {{ carry(wanted) }}
+    {{ carry(wanted, level) }}
     <input type="hidden" name="overload" value="1">
     <button class="button">اقترح جدولًا بـ {{ wanted.hours }} ساعة لطلب موافقة المرشد</button>
   </form>
@@ -71,6 +71,19 @@
   {% if g.unlisted | length > g.sure | length and (fewer or not cards) %}<p><a class="button" href="{{ url_for('advice.courses') }}#unlisted">أكّد متطلبات مواد خطتك</a></p>{% endif %}
   {% if fewer %}<p role="alert">البديل {{ cards[0].hours }} ساعة. لن نحفظه إلا إذا وافقت على تغيير طلبك.</p>{% endif %}
 </section>
+{% if span %}
+<form class="hardness" id="hardness" method="post" action="{{ url_for('advice.results') }}#hardness">
+  {{ carry(wanted) }}
+  {% if overload_mode %}<input type="hidden" name="overload" value="1">{% endif %}
+  <label for="level">كم تريد صعوبة جدولك؟ <output>{{ level or cards[0].difficulty }} من 5</output></label>
+  <input type="range" id="level" name="level" min="{{ span[0] }}" max="{{ span[1] }}" step="0.1" value="{{ level or cards[0].difficulty }}">
+  <div class="ends"><span>الأخف {{ span[0] }}</span><span>الأصعب {{ span[1] }}</span></div>
+  <p class="hint">من أخف جدول إلى أصعب جدول تسمح به موادك. القواعد لا تتغير، {{ "وتحت الإنذار مادة صعبة واحدة على الأكثر" if probation else "ومادتان صعبتان على الأكثر" }}.</p>
+  <button class="button quiet">حدّث الجداول</button>
+</form>
+{% elif cards and cards[0].difficulty %}
+<p class="hint">موادك المتاحة بهذه الساعات لا تعطي إلا صعوبة واحدة تقريباً. لجدول أخف، اطلب ساعات أقل.</p>
+{% endif %}
 <div class="tabs">
 {% for card in cards %}
 <section class="part duo" data-tab="{{ "البديل" if fewer else "الجدول" }} {{ loop.index }}">
@@ -78,9 +91,10 @@
   {{ week(card.lectures) }}
   </div>
   <div>
+  {{ load(card) }}
   {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
   <form method="post" action="{{ url_for('advice.save') }}">
-    {{ carry(wanted) }}
+    {{ carry(wanted, level) }}
     <input type="hidden" name="key" value="{{ card.key }}">
     <input type="hidden" name="basis" value="{{ g.basis }}">
     <input type="hidden" name="agreed" value="{{ card.hours }}">

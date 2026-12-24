@@ -81,8 +81,15 @@ def _fits(a, b):
     return not any(meetings_clash(x, y) for x in a.meetings for y in b.meetings)
 
 
+def difficulty(codes, catalog):
+    """Average difficulty from 1 to 5, weighted by credit hours. None when the catalog rates none of the courses."""
+    rated = [catalog[c] for c in codes if catalog[c].difficulty is not None]
+    return sum(c.difficulty * c.hours for c in rated) / sum(c.hours for c in rated) if rated else None
+
+
 class _Search:
-    def __init__(self, sections, standing, catalog):
+    def __init__(self, sections, standing, catalog, level=None):
+        self.level = level
         self.sections, self.standing, self.catalog, self.steps = sections, standing, catalog, BUDGET
         self.partial = False  # True when some possibilities were not tried
         needed_by = defaultdict(set)
@@ -142,7 +149,9 @@ class _Search:
         grow(0, (), hours)
 
         def rank(chosen):
+            hard = difficulty(chosen, self.catalog) if self.level else None
             return (sum(passed(grades.get(c)) for c in chosen),  # repeating a passed course adds no hours
+                    0 if hard is None else round(abs(hard - self.level), 2),  # nearest to the difficulty the student chose
                     -sum(c in grades for c in chosen),  # failed courses first
                     -sum(self.opens[c] for c in chosen), len(chosen), chosen)
         return sorted(found, key=rank)
@@ -224,8 +233,9 @@ def _hours_wanted(request, standing, advisor_approved):
     return request.hours, low, []
 
 
-def build(request, standing, catalog, timetable, courses=None, advisor_approved=False):
-    """courses: codes that may be suggested, or None for every course the rules allow."""
+def build(request, standing, catalog, timetable, courses=None, advisor_approved=False, level=None):
+    """courses: codes that may be suggested, or None for every course the rules allow.
+    level: the average difficulty to aim for, from 1 to 5. It only orders schedules that already obey every rule."""
     if len(set(request.conditions)) > MAX_CONDITIONS or len(set(request.preferences)) > MAX_PREFERENCES:
         return Result((), (Reason(f"اكتب {MAX_CONDITIONS} شروط و{MAX_PREFERENCES} تفضيلات كحد أقصى."),))
     timetable = tuple(timetable)
@@ -275,7 +285,7 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
 
     preferences = tuple(dict.fromkeys(w for w in request.preferences if w not in ignored))
     conditions = tuple(dict.fromkeys(request.conditions))
-    search = _Search(allowed, standing, catalog)
+    search = _Search(allowed, standing, catalog, level)
     found, hours = [], wanted
     try:
         while not found and hours >= low:
