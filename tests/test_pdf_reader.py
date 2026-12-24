@@ -62,6 +62,42 @@ class PDFTests(unittest.TestCase):
             PlanRow("123456789", "موجه 12", 3, None, unclear=("grade",)),
         ), None, None))
 
+    def test_paired_report_and_wrapped_titles(self):
+        header = line(20, (296, "9999999999"), (246, "FakeStudent"), (132, "3"))
+        first = line(60, (296, "١٢٣٤٥٦٧٨٩٠"), (132, "٣"), (120, "ﺱﺭﺪﺗ"),
+                     (250, "مختبر"), (572, "٢٢٢٢٢٢٢٢٢٢"), (406, "٢"),
+                     (512, "ﺔﺠﻣﺮﺒﻟﺍ"), (390, "+ﺏ"), (325, "٢٠٢٥"))
+        wrap = line(68, (248, "الشبكات"))
+        second = line(76, (572, "3333333333"), (406, "٣"), (516, "إحصاء"),
+                      (296, "4444444444"), (132, "١"), (120, "-ﺃ"), (250, "رسم"))
+        totals = line(120, (410, "٣٫٢١"), (433, "التراكمي"), (306, "٢٥"),
+                      (320, ":"), (340, "الساعات"))
+        self.assertEqual(self.read(header + second + wrap + first + totals), PDFPlan((
+            PlanRow("2222222222", "البرمجة", 2, "B+"),
+            PlanRow("1234567890", "مختبر الشبكات", 3, None, True),
+            PlanRow("3333333333", "إحصاء", 3, None),
+            PlanRow("4444444444", "رسم", 1, "A-"),
+        ), 3.21, 25))
+
+    def test_equivalence_index_is_not_a_repeat(self):
+        def linked(code, other):
+            return (line(60, (296, code), (132, "٣"), (120, "ج+"), (250, "رسم"),
+                         (172, "مك"), (53, "2024")) + line(68, (160, other)))
+        first = linked("1234567890", "9876543210")
+        reverse = linked("9876543210", "1234567890")
+        self.assertEqual(self.read(first, reverse).rows, (PlanRow("1234567890", "رسم", 3, "C+"),))
+
+    def test_report_uncertain_marks_and_exemptions(self):
+        def entry(y, code, mark, hours="٣"):
+            return line(y, (296, code), (132, hours), (120, mark), (250, "رسم"), (53, "2024"))
+        plan = self.read(entry(60, "1234567890", "تدرس/هـ") + entry(72, "1234567891", "أ+")
+                         + entry(84, "1234567892", "معفى***") + entry(96, "1234567893", "")
+                         + entry(108, "1234567894", "ناجح", "٠") + entry(120, "1234567895", "د+"))
+        self.assertEqual([(r.grade, r.in_progress, r.unclear) for r in plan.rows], [
+            ("F", True, ("grade",)), ("A+", False, ("grade",)), ("P", False, ("grade",)),
+            (None, False, ("grade",)), ("P", False, ()), ("D+", False, ()),
+        ])
+
     def test_page_limit_and_no_text(self):
         self.assertEqual(len(self.read(*([course(100)] * 20)).rows), 20)
         with self.assertRaisesRegex(ValueError, "20"):
