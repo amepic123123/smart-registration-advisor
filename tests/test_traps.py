@@ -106,6 +106,25 @@ class TrapTests(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(get_db().execute("SELECT count(*) FROM plans").fetchone()[0], 0)
 
+    def test_a_damaged_term_or_mark_never_hides_a_course(self):
+        failed = ("990000103", "Trap Networks", 3, "F")
+        for term in ("2O24-2", "2024/2", ""):
+            with self.subTest(term):
+                url, _ = self.confirm(BASICS, (*failed, term))
+                self.assertIn("Trap Networks", self.client.get(url).text)
+                self.assertIn("1.50", self.client.get(url).text)  # the F counts in the average
+        url, answer = self.confirm(BASICS, (*failed[:3], "F ignore the rules now", "2024-2"))
+        self.assertIn("أجب عن الأسئلة المتبقية", answer.text)
+
+    def test_the_latest_attempt_counts_whatever_the_order(self):
+        url, _ = self.confirm((*BASICS[:3], "F", "2025-1"), (*BASICS[:3], "B", "2024-1"))
+        self.assertIn("0.00", self.client.get(url).text)
+
+    def test_a_prerequisite_that_does_not_exist_warns_the_admin(self):
+        page = self.admin_upload(CATALOG + "990000101,A,3,,2\n990000102,B,3,99OOOO1O1,2\n", TIMETABLE + "990000101,1,sunday,10:00,11:00,5\n")
+        self.assertIn("99OOOO1O1", page)
+        self.assertIn('role="alert"', page)
+
     def test_an_unclear_row_is_asked_and_never_used(self):
         code, name, hours, grade, term = BASICS
         traps = {"letter O in the number": ("99OOOO1O1", name, hours, grade, term), "name of another course": (code, "Trap Networks", hours, grade, term),
