@@ -154,7 +154,7 @@ def _report_rows(line, following, equivalents, in_table):
         if not re.fullmatch(r"\d{1,2}", credit) and not ((in_table or paired) and mark):
             continue
         unclear = []
-        level_exam = mark == "ناجح" and credit == "0" and re.fullmatch(r"\d{7}", code)
+        level_exam = mark in ("ناجح", "راسب") and credit == "0" and re.fullmatch(r"\d{7}", code)
         if not re.fullmatch(r"\d{9,10}", code) and not level_exam:
             unclear.append("code")
         if not cell(following, .46, .535) and not cell(following, .08, .245):
@@ -174,9 +174,10 @@ def _report_rows(line, following, equivalents, in_table):
         if not title or any("�" in t or "?" in t for t in title):
             unclear.append("name")
         hours = int(credit) if re.fullmatch(r"\d{1,2}", credit) else None
-        if hours is None or hours > 6 or (hours == 0 and mark != "ناجح"):
+        if hours is None or hours > 6 or (hours == 0 and not level_exam and mark != "ناجح"):
             unclear.append("hours")
-        grade, studying, uncertain = _report_grade(mark)
+        # A failed level exam has no hours, so its F changes neither the average nor the hours.
+        grade, studying, uncertain = ("F", False, False) if level_exam and mark == "راسب" else _report_grade(mark)
         if uncertain or (not grade and not studying and dated):
             unclear.append("grade")
         yield PlanRow(code, " ".join(title), hours, grade, studying, tuple(unclear))

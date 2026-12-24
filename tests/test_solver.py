@@ -40,6 +40,18 @@ class SolverTest(unittest.TestCase):
     def meetings(self, result):
         return [m for schedule in result.schedules for s in schedule.sections for m in s.meetings]
 
+    def test_training_with_one_other_course(self):
+        catalog = {**CATALOG, "T9": replace(CATALOG["T9"], min_completed_hours=0, max_others=1)}
+        for schedule in build(Request(15), NEW, catalog, TIMETABLE).schedules:
+            self.assertNotIn("T9", [s.course_code for s in schedule.sections])
+        wish = Request(6, (Wish("include_course", "T9"),))
+        last_term = build(wish, replace(NEW, hours_to_graduate=6), catalog, TIMETABLE)
+        self.assertTrue(last_term.schedules)
+        self.assertEqual({(len(s.sections), s.hours) for s in last_term.schedules}, {(2, 6)})
+        early = build(replace(wish, hours=15), NEW, catalog, TIMETABLE)
+        self.assertFalse(early.schedules)
+        self.assertIn(3, [r.article for r in early.reasons])
+
     def test_sara(self):
         result = self.ask()
         self.assertEqual({s.hours for s in result.schedules}, {15})

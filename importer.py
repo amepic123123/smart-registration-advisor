@@ -212,6 +212,12 @@ def parse_catalog(source) -> dict[str, Course]:
             elif token not in coreqs:
                 coreqs.append(token)
 
+        others = row.get("max_others", "")
+        max_others = _parse_int(others)
+        if others and (max_others is None or not 0 <= max_others <= 9):
+            _add_error(errors, f"السطر {line_no}: عدد المواد المسموحة مع المادة (max_others) غير صالح: {_short(others)!r}.")
+            row_ok = False
+
         requirement = row.get("requirement") or row.get("category") or None
 
         if row_ok:
@@ -224,6 +230,7 @@ def parse_catalog(source) -> dict[str, Course]:
                 corequisites=tuple(coreqs),
                 min_completed_hours=min_hours,
                 requirement=requirement,
+                max_others=max_others,
                 plan_only=row.get("plan_only", "").casefold() == "yes",
             )
 

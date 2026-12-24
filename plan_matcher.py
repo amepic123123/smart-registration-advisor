@@ -119,6 +119,7 @@ def match(rows, catalog) -> tuple[Match, ...]:
         # Read clearly and unlike anything in the catalog: it counts in the average and is never suggested.
         outside = (not choices and code.isdecimal() and name and not {"code", "name"} & set(row.unclear)
                    and not any(similar_name(row.name, c.name) or _near(_code(c.code), code) and _same_words(row.name, c.name)
+                               and len(_words(row.name)) <= len(_words(c.name))  # an extra word names another course
                                for c in catalog.values()))
         if not course and not outside:
             near = [c for c in choices if _near(_code(c.code), code) and _near(_key(c.name), name)]

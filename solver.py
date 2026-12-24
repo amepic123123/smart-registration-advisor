@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import combinations, islice
 
 from models import DAYS, Schedule, WISH_TYPES, parse_time
-from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_groups, check, corequisites, hard_courses, finished_group, hour_limit, meetings_clash, outside_major,
+from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_groups, check, corequisites, hard_courses, finished_group, hour_limit, meetings_clash, outside_major, training_load,
                    on_probation, passed)
 
 DEFAULT_HOURS = 15
@@ -127,7 +127,7 @@ class _Search:
             if missing == 0:
                 if required <= set(chosen) and not beyond_groups(chosen, self.standing, self.catalog):
                     sample = [options[code][0] for code in chosen]
-                    if not any(True for rule in (corequisites, hard_courses) for _ in rule(sections=sample, standing=self.standing, catalog=self.catalog)):
+                    if not any(True for rule in (corequisites, hard_courses, training_load) for _ in rule(sections=sample, standing=self.standing, catalog=self.catalog)):
                         found.append(chosen)
                 return
             if missing < 0 or left[i] < missing:
@@ -268,6 +268,8 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
             ignored.append(wish)
         elif firm and wish.type == "include_course":
             required.add(codes[0])
+            if catalog[codes[0]].max_others is not None:
+                reasons.append(Reason(f"{catalog[codes[0]].name}: أكبر عدد من المواد الأخرى معها هو {catalog[codes[0]].max_others}، والحد الأدنى للفصل 12 ساعة إلا للمتوقع تخرجه.", 3))
 
     preferences = tuple(dict.fromkeys(w for w in request.preferences if w not in ignored))
     conditions = tuple(dict.fromkeys(request.conditions))

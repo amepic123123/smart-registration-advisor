@@ -66,6 +66,8 @@ def decide(standing, catalog, timetable, timetable_names=None) -> dict[str, Deci
                 usable |= not local
             if not usable:
                 blocks.extend(unavailable)
+            if course.max_others is not None:
+                notes.append(Reason("تُسجَّل مع مادة أخرى واحدة على الأكثر، لذلك تناسب فصل التخرج." if course.max_others == 1 else f"أكبر عدد من المواد معها: {course.max_others}.", None))
             for needed in course.prerequisites:
                 if needed in standing.in_progress and not passed(standing.grades.get(needed)):
                     notes.append(Reason(f"يشترط أن تنجح في المادة {needed} التي تدرسها الآن.", 6))
