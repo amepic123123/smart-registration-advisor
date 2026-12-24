@@ -49,7 +49,10 @@ def _student():
     dataset, catalog, timetable = data
     g.plan_id = db.execute("SELECT max(id) FROM plans WHERE student_id = ? AND confirmed = 1", (g.user["id"],)).fetchone()[0]
     g.basis = f"{g.plan_id}-{dataset}"  # what the page was built from, checked again before saving
-    major = frozenset(r.code for r in plan.rows) if plan.lists_all else None
+    listed = frozenset(r.code for r in plan.rows)
+    major = listed if plan.lists_all else None
+    if major is None:  # we cannot tell the major, so other majors' courses stay out
+        catalog = {code: c for code, c in catalog.items() if not c.plan_only or code in listed}
     status = replace(standing(plan.rows, catalog, GRADUATION_HOURS), groups=plan.groups, major=major)
     g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
     sure = {row["code"] for row in db.execute("SELECT code FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))}

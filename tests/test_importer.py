@@ -42,6 +42,11 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual(catalog["TST102"], Course("TST102", "برمجة تجريبية", 3, 4, ("TST101",), ("TST103",)))
         self.assertEqual(catalog["TST104"], Course("TST104", "مشروع تجريبي", 3, 3, min_completed_hours=90))
 
+    def test_catalog_with_the_other_it_majors(self):
+        ours, given = load_catalog(PACK.parent / "data" / "catalog_it_majors.csv"), load_catalog(PACK / "catalog.csv")
+        self.assertEqual({code: c for code, c in ours.items() if not c.plan_only}, given)  # the organizers' rows are unchanged
+        self.assertGreater(len(ours), len(given))
+
     def test_difficulty_may_be_missing_but_not_wrong(self):
         for text in ("code,name,credits\nTST1,مادة,3\n", "code,name,credits,difficulty\nTST1,مادة,3,\n"):
             self.assertEqual(file_kind(text), "catalog")

@@ -224,6 +224,7 @@ def parse_catalog(source) -> dict[str, Course]:
                 corequisites=tuple(coreqs),
                 min_completed_hours=min_hours,
                 requirement=requirement,
+                plan_only=row.get("plan_only", "").casefold() == "yes",
             )
 
     if errors:

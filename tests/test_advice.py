@@ -2,6 +2,7 @@
 import json
 import re
 import unittest
+from dataclasses import replace
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
@@ -141,6 +142,15 @@ class AdviceTests(unittest.TestCase):
         self.assertEqual(self.save(page).status_code, 302)
         self.post("/courses/confirm", plan="1")
         self.assertIn("البديل 12 ساعة", self.results().text)
+
+    def test_other_majors_courses_need_a_plan_that_lists_them(self):
+        other = {**COURSES, "TST5": replace(COURSES["TST5"], plan_only=True)}
+        taken = PlanRow("TST8", "مادة منجزة", 3, "B")
+        for lists_all in (False, True):
+            with patch.dict(COURSES, other):
+                self.plan(plan=PDFPlan((taken, PlanRow("TST5", "مادة تجريبية 5", 3, None)) if lists_all else (taken,), 3.0, 3, lists_all=lists_all))
+            self.assertEqual("TST5" in self.client.get("/courses").text, lists_all)
+            self.assertEqual("TST5" in self.client.get("/what-if").text, lists_all)
 
     def test_same_name_under_another_number(self):
         self.plan([s for s in SECTIONS if s.course_code != "TST1"] + [Section("NEW1", "1", name=COURSES["TST1"].name, hours=3)])
