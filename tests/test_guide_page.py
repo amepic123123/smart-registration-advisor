@@ -48,7 +48,7 @@ class GuidePageTests(unittest.TestCase):
 
     def _login(self, username):
         res = self._post("/login", username=username, password="example-pass")
-        self.assertEqual(res.location, "/")
+        self.assertIn(res.location, ("/", "/plan"))
 
     def _create_admin(self, username="staff"):
         result = self.app.test_cli_runner().invoke(

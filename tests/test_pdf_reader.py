@@ -62,6 +62,11 @@ class PDFTests(unittest.TestCase):
             PlanRow("123456789", "موجه 12", 3, None, unclear=("grade",)),
         ), None, None))
 
+    def test_arabic_symbols_in_the_standard_table(self):
+        plan = self.read(*(course(40 + 20*i, grade=mark) for i, mark in enumerate(("د", "هـ", "ﻫـ", "+ﺏ", "أ-", "D", "س"))))
+        self.assertEqual([r.grade for r in plan.rows], ["D", "F", "F", "B+", "A-", "D", "س"])
+        self.assertEqual([r.unclear for r in plan.rows], [()] * 6 + [("grade",)])
+
     def test_paired_report_and_wrapped_titles(self):
         header = line(20, (296, "9999999999"), (246, "FakeStudent"), (132, "3"))
         first = line(60, (296, "١٢٣٤٥٦٧٨٩٠"), (132, "٣"), (120, "ﺱﺭﺪﺗ"),

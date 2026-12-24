@@ -1,10 +1,11 @@
+import os
 import sqlite3
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
-from app import create_app, get_db
+from app import create_app, get_db, load_env
 
 
 class AppTests(unittest.TestCase):
@@ -13,6 +14,13 @@ class AppTests(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.instance = Path(directory.name) / "instance"
         self.config = {"TESTING": True, "INSTANCE_PATH": str(self.instance)}
+
+    def test_env_file(self):
+        path = self.instance.parent / "keys"
+        path.write_text("# note=1\n\n=x\nMADE_UP_KEY = a=b \nMADE_UP_SET=new\n")
+        with patch.dict("os.environ", MADE_UP_SET="old"):
+            load_env(path)
+            self.assertEqual((os.environ["MADE_UP_KEY"], os.environ["MADE_UP_SET"]), ("a=b", "old"))
 
     def test_home_and_environment_key(self):
         with patch.dict("os.environ", SECRET_KEY="test-environment-value"):
@@ -25,10 +33,20 @@ class AppTests(unittest.TestCase):
         html = response.get_data(as_text=True)
         self.assertIn('lang="ar" dir="rtl"', html)
         self.assertEqual(html.count("<li>"), 4)
-        self.assertEqual(html.count('class="lecture'), 10)
+        self.assertIn("rafeeq.js", html)
         self.assertNotIn("//", html.replace("<!doctype html>", ""))  # nothing loads from outside
         with client.get("/static/style.css") as css:
             self.assertEqual(css.status_code, 200)
+
+    def test_week_grows_for_late_and_saturday_lectures(self):
+        app = create_app(self.config)
+        with app.test_request_context():
+            week = app.jinja_env.get_template("_week.html").module.week
+            self.assertIn("--rows: 28; --days: 5", week([]))
+            html = week([{"id": 1, "name": "<b>", "day": 6, "start": 1170, "end": 1260}])
+        self.assertIn("--rows: 52; --days: 7", html)
+        self.assertIn("grid-column: 8; grid-row: 48 / 54", html)
+        self.assertNotIn("<b>", html)
 
     def test_restart_preserves_key_and_data(self):
         with patch.dict("os.environ", SECRET_KEY=""):

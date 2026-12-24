@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% from "_week.html" import week %}
+{% from "_parts.html" import reason, course_table, carry %}
+{% block title %}ابنِ جدولي{% endblock %}
+{% block content %}
+{% if step == "ask" or step == "confirm" %}
+<form class="panel" method="post" action="{{ url_for('advice.schedule') }}">
+  <h1>ابنِ جدولي</h1>
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>اكتب ما تريده، بالعربية أو الإنجليزية
+    <textarea name="text" rows="4" maxlength="1000" required dir="auto" placeholder="بدي 15 ساعة، ما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر">{{ text }}</textarea>
+  </label>
+  <button class="button">{{ "افهم طلبي من جديد" if step == "confirm" else "افهم طلبي" }}</button>
+</form>
+{% endif %}
+{% if step == "results" %}
+<section class="panel"><h1>جداولك</h1>
+<p>{{ wanted.hours ~ " ساعة" if wanted.hours else "عدد ساعات نختاره لك" }}{% for r in rows %}، {{ r.text }} ({{ "شرط" if r.kind == "condition" else "تفضيل" }}){% endfor %}</p>
+<details><summary>عدّل طلبك</summary>
+{% endif %}
+{% if step != "ask" %}
+<form{% if step == "confirm" %} class="panel"{% endif %} method="post" action="{{ url_for('advice.results') }}" id="understood">
+  {% if step == "confirm" %}<h2>هكذا فهمنا طلبك</h2>{% endif %}
+  {% if wanted.unclear %}<p role="alert">لم نستخدم هذا الجزء: {% for part in wanted.unclear %}«{{ part }}»{{ "، " if not loop.last }}{% endfor %}. اكتبه بطريقة أخرى إذا كان مهمًا. قواعد التسجيل لا تتغير بالطلب.</p>{% endif %}
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>عدد الساعات <input name="hours" type="number" inputmode="numeric" min="1" max="99" value="{{ wanted.hours or '' }}" placeholder="نختار لك الأنسب"></label>
+  {% for r in rows %}
+  <fieldset>
+    <legend>{{ r.text }}</legend>
+    <input type="hidden" name="type" value="{{ r.type }}">
+    {% if r.choices %}<label>أي مادة تقصد؟ <select name="value">{% for c in r.choices %}<option value="{{ c.code }}">{{ c.name }} ({{ c.code }})</option>{% endfor %}</select></label>
+    {% else %}<input type="hidden" name="value" value="{{ r.value }}">{% endif %}
+    <label>أهميته <select name="kind">
+      <option value="condition"{{ " selected" if r.kind == "condition" }}>شرط لا نكسره</option>
+      <option value="preference"{{ " selected" if r.kind == "preference" }}>تفضيل إن أمكن</option>
+      <option value="skip">تجاهله</option>
+    </select></label>
+  </fieldset>
+  {% endfor %}
+  <button class="button">{{ "حدّث الجداول" if step == "results" else "صحيح، ابنِ الجداول" }}</button>
+  {% if step == "confirm" %}<p>{{ "ساعدنا نموذج لغوي في فهم النص بعد حذف اسمك ورقمك منه. لم نرسل خطتك ولا علاماتك." if used == "ai" else "أرسلنا النص بعد حذف اسمك ورقمك منه، لكن النموذج اللغوي لم يعطنا ردًا صالحًا، ففهمناه داخل خادمنا." if used == "failed" else "فهمنا النص داخل خادمنا، ولم نرسله إلى أي نموذج ذكاء اصطناعي." }}</p>
+  {% else %}<p><a href="{{ url_for('advice.schedule') }}">اكتب طلبًا جديدًا</a></p>{% endif %}
+</form>
+{% endif %}
+{% if step == "results" %}
+</details></section>
+<section class="part">
+  {% if fewer %}<h2>لا يمكن تسجيل {{ wanted.hours }} ساعة</h2>
+  {% elif cards %}<p data-rafeeq="happy">{{ "وجدنا جدولًا واحدًا يناسب طلبك." if cards | length == 1 else "وجدنا جدولين يناسبان طلبك." if cards | length == 2 else "وجدنا 3 جداول تناسب طلبك." }}</p>
+  {% else %}<h2>لم نجد جدولًا يحقق طلبك</h2><p role="alert">غيّر شرطًا في الأعلى، أو اجعله تفضيلًا، ثم حدّث الجداول.</p>{% endif %}
+  {% for r in result.reasons %}<div class="why">{{ reason(r.text, r.article) }}</div>{% endfor %}
+  {% if fewer %}<p role="alert">البديل {{ cards[0].hours }} ساعة. لن نحفظه إلا إذا وافقت على تغيير طلبك.</p>{% endif %}
+</section>
+{% for card in cards %}
+<section class="part">
+  <h2>{{ "البديل" if fewer else "الجدول" }} {{ loop.index }}: {{ card.hours }} ساعة في {{ card.days }} أيام</h2>
+  {{ week(card.lectures) }}
+  {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  {{ course_table(card) }}
+  <details><summary>لماذا هذا الجدول مسموح؟</summary>
+    <div class="why">{{ reason("لا يوجد أي تعارض بين المواعيد، ولا بدقيقة واحدة.", 9) }}</div>
+    <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
+    <div class="why">{{ reason("كل متطلب سابق نجحت فيه، أو كُتب تحت الجدول أنه بشرط النجاح.", 6) }}</div>
+    <div class="why">{{ reason("كل مادة مطروحة في الجدول الدراسي لهذا الفصل.", 8) }}</div>
+    <div class="why">{{ reason("عدد المواد التي درجة صعوبتها 4 أو أكثر ضمن المسموح.", 11) }}</div>
+  </details>
+  <form method="post" action="{{ url_for('advice.save') }}">
+    {{ carry(wanted) }}
+    <input type="hidden" name="key" value="{{ card.key }}">
+    <input type="hidden" name="basis" value="{{ g.basis }}">
+    <input type="hidden" name="agreed" value="{{ card.hours }}">
+    <button class="button">{{ "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
+  </form>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

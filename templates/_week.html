@@ -1,16 +1,20 @@
-{# Weekly timetable. lectures: dicts with id, name, day 0-4 (Sunday first), start and end in minutes. #}
-{% macro week(lectures, first=480, last=900) %}
-<div class="week" style="--rows: {{ (last - first) // 30 }}">
-  {% for day in ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس"] %}
+{# Weekly timetable. lectures: dicts with id, name, day 0-6 (Sunday first), start and end in minutes. #}
+{% macro week(lectures) %}
+{% set names = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] %}
+{% set days = [4, lectures | map(attribute="day") | max | default(4, true)] | max + 1 %}
+{% set first = [480, lectures | map(attribute="start") | min | default(480, true)] | min // 60 * 60 %}
+{% set last = [900, lectures | map(attribute="end") | max | default(900, true)] | max %}
+{% set last = (last + 59) // 60 * 60 %}
+<div class="week" style="--rows: {{ (last - first) // 15 }}; --days: {{ days }}">
+  {% for day in names[:days] %}
   <div class="day" style="grid-column: {{ loop.index + 1 }}">{{ day }}</div>
+  <div class="lines" style="grid-column: {{ loop.index + 1 }}"></div>
   {% endfor %}
   {% for hour in range(first // 60, last // 60) %}
-  <div class="hour" style="grid-row: {{ (hour * 60 - first) // 30 + 2 }}">{{ hour }}:00</div>
+  <div class="hour" style="grid-row: {{ (hour * 60 - first) // 15 + 2 }}">{{ hour }}:00</div>
   {% endfor %}
-  {{ caller() if caller }}
-  <div class="lines"></div>
   {% for l in lectures %}
-  <div class="lecture" data-id="{{ l.id }}" style="grid-column: {{ l.day + 2 }}; grid-row: {{ (l.start - first) // 30 + 2 }} / {{ (l.end - first) // 30 + 2 }}">{{ l.name }}<time>{{ l.start // 60 }}:{{ "%02d" % (l.start % 60) }}</time></div>
+  <div class="lecture" data-id="{{ l.id }}" style="grid-column: {{ l.day + 2 }}; grid-row: {{ (l.start - first) // 15 + 2 }} / {{ (l.end - first + 14) // 15 + 2 }}">{{ l.name }}<time>{{ l.start // 60 }}:{{ "%02d" % (l.start % 60) }}</time></div>
   {% endfor %}
 </div>
 {% endmacro %}

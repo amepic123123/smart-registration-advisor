@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}مراجعة خطتي{% endblock %}
+{% block content %}
+<form class="plan" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <section class="part">
+    <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
+    {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
+    <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
+    <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
+    {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  </section>
+  {% if questions %}
+  <section class="part">
+    <h2>أسئلة للمراجعة ({{ questions|length }})</h2>
+    {% for q in questions %}
+      {% set row = plan.rows[q.row_index] %}
+      {% set key = 'answer-' ~ q.row_index ~ '-' ~ q.field %}
+      <div class="question">
+        <a href="#course-{{ q.row_index }}">المادة {{ q.row_index+1 }} · {{ row.name }} <bdi>{{ row.code }}</bdi></a>
+        <label for="{{ key }}">{{ q.text }}</label>
+        {% if q.field in ('hours', 'grade', 'code', 'name') %}
+          <p>قرأنا <bdi>{{ row[q.field] if row[q.field] is not none else '—' }}</bdi></p>
+        {% endif %}
+        {% if q.options %}
+        <select id="{{ key }}" name="{{ key }}" required>
+          <option value="">اختر الإجابة</option>
+          {% for option in q.options %}
+            <option {% if request.form.get(key) == option %}selected{% endif %}>{{ option }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <input id="{{ key }}" name="{{ key }}" dir="auto" maxlength="200" required
+               value="{{ request.form.get(key, '') }}" list="choices-{{ loop.index }}">
+        <datalist id="choices-{{ loop.index }}">
+          {% if row[q.field] is not none %}<option value="{{ row[q.field] }}"></option>{% endif %}
+        </datalist>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section class="part">
+    <h2>المواد ({{ plan.rows|length }})</h2>
+    {% if not confirmed %}<p>افتح «تعديل» لتصحيح أي صف. حافظ على ترتيب المحاولات من الأقدم إلى الأحدث.</p>{% endif %}
+    <table class="courses">
+      <thead><tr><th scope="col">المادة</th><th scope="col">الساعات</th><th scope="col">العلامة</th></tr></thead>
+      <tbody>
+      {% for row in plan.rows %}
+        {% set i = loop.index0 %}
+        <tr id="course-{{ i }}">
+          <th scope="row">{{ i+1 }}. {{ row.name }}<br><bdi>{{ row.code }}</bdi>
+            {% if not confirmed %}
+            <details>
+              <summary>تعديل</summary>
+              {% for field, label in [('code','رقم المادة'), ('name','اسم المادة'), ('hours','الساعات'), ('grade','العلامة'), ('in_progress','تدرسها الآن')] %}
+                {% set key = 'row-' ~ i ~ '-' ~ field %}
+                {% if (i, field) in asked %}
+                  <p><a href="#answer-{{ i }}-{{ field }}">{{ label }} في الأسئلة</a></p>
+                {% elif field == 'grade' %}
+                  <label>{{ label }}
+                    <select name="{{ key }}">
+                      <option value="">بلا علامة</option>
+                      {% for mark in grades %}<option {% if mark == row.grade %}selected{% endif %}>{{ mark }}</option>{% endfor %}
+                    </select>
+                  </label>
+                {% elif field == 'in_progress' %}
+                  <label>{{ label }}
+                    <select name="{{ key }}"><option value="0">لا</option><option value="1" {% if row.in_progress %}selected{% endif %}>نعم</option></select>
+                  </label>
+                {% else %}
+                  <label>{{ label }}<input name="{{ key }}" dir="auto" maxlength="200" value="{{ row[field] }}"></label>
+                {% endif %}
+              {% endfor %}
+            </details>
+            {% endif %}
+          </th>
+          <td>{{ row.hours if row.hours is not none else '—' }}</td>
+          <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="part">
+    <h2>المعدل والساعات المنجزة</h2>
+    {% if questions %}<p>الحساب مبدئي إلى أن تكتمل المراجعة.</p>{% endif %}
+    <table class="totals">
+      <thead><tr><th scope="col">المصدر</th><th scope="col">المعدل</th><th scope="col">الساعات</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">حسابنا</th><td>{{ '%.2f'|format(totals.gpa) if totals.gpa is not none else '—' }}</td><td>{{ totals.completed_hours }}</td></tr>
+        <tr><th scope="row">الخطة</th><td>{{ plan.printed_gpa if plan.printed_gpa is not none else '—' }}</td><td>{{ plan.printed_hours if plan.printed_hours is not none else '—' }}</td></tr>
+      </tbody>
+    </table>
+    {% if confirmed and mismatch %}
+      <p>راجعت الفرق بين الحساب والخطة المطبوعة وأكّدت استخدام الحساب الجديد.</p>
+    {% endif %}
+    {% if not confirmed %}
+      <button name="action" value="save" class="button recalc" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
+      {% if mismatch %}
+        <p role="alert">تختلف النتيجة عن الخطة المطبوعة. راجع العلامات والساعات، خصوصًا المواد المعادة.</p>
+        <label class="difference"><input type="checkbox" name="accept_difference" value="yes" required> راجعت الفرق وأوافق على استخدام الحساب الجديد.</label>
+      {% endif %}
+      <button class="button" name="action" value="confirm">تأكيد خطتي</button>
+    {% endif %}
+  </section>
+</form>
+{% endblock %}

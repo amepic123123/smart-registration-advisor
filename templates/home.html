@@ -1,45 +1,15 @@
 {% extends "base.html" %}
-{% from "_week.html" import week %}
-{# Made-up lectures named by letter, so nobody mistakes the example for real courses. #}
-{% set example = [] %}
-{% for name, days, start in [("مادة أ", [1, 3], 570), ("مادة ب", [0, 2], 750), ("مادة ج", [1, 3], 660), ("مادة د", [0, 2], 540), ("مادة ه", [1, 3], 780)] %}
-{% set course = loop.index0 %}
-{% for day in days %}{% set _ = example.append({"id": course ~ "-" ~ loop.index0, "name": name, "day": day, "start": start, "end": start + 90}) %}{% endfor %}
-{% endfor %}
+{% block page %}home{% endblock %}
 {% block hero %}
-<section class="intro wrap">
-  <h1>جدول يلتزم بكل قواعد التسجيل</h1>
-  <p>اكتب ما تريده بكلماتك. يقترح المرشد حتى 3 جداول لهذا الفصل، ومع كل اختيار سببه ومصدره في دليل التسجيل.</p>
-  {% if not g.user %}
-  <div class="start">
-    <a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a>
-    <a href="{{ url_for('auth.login') }}">عندي حساب</a>
-  </div>
-  {% endif %}
-</section>
-<div class="stage">
-  <div class="wrap">
-    <div class="demo">
-      <div class="ask">
-        <h2>مثال على طلب</h2>
-        <blockquote>بدي أسجل 15 ساعة هالفصل، وما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر</blockquote>
-      </div>
-      <div class="understood">
-        <h2>ما فهمه المرشد</h2>
-        <label class="wish"><span>15 ساعة معتمدة</span><small>شرط</small><input type="checkbox" role="switch" id="hours" checked></label>
-        <label class="wish"><span>لا محاضرات الساعة 8</span><small>شرط</small><input type="checkbox" role="switch" id="early" checked></label>
-        <label class="wish"><span>الخميس فاضٍ</span><small>تفضيل</small><input type="checkbox" role="switch" id="thursday" checked></label>
-        <p class="result" id="result" aria-live="polite"><b>5 مواد، 15 ساعة.</b> لا محاضرات تبدأ الساعة 8، والخميس فاضٍ.</p>
-      </div>
-      <div class="answer">
-        {% call week(example) %}
-        <div class="off on" id="early-off" style="grid-area: 2 / 2 / 4 / -1"></div>
-        <div class="off on" id="thursday-off" style="grid-area: 2 / 6 / -1 / 7">فاضٍ</div>
-        {% endcall %}
-      </div>
-    </div>
-  </div>
-</div>
+<div class="story"><div id="track"><div id="stage">
+  <div id="world" aria-hidden="true"></div>
+  <div class="text"><h1>أربعة ملفات. جدول واحد.</h1><p>خطتك ومواد الجامعة وجدول الشعب ودليل التسجيل، نقرؤها معًا بدلًا منك.</p>{% if not g.user %}<div class="start"><a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a><a href="{{ url_for('auth.login') }}">عندي حساب</a></div>{% endif %}</div>
+  <div class="text"><h2>كنت تقرؤها واحدًا واحدًا</h2><p>وخطأ واحد قد يكلفك فصلًا كاملًا.</p></div>
+  <div class="text"><h2>الآن تُقرأ معًا</h2><p>كل مادة نجحت فيها، وكل شعبة مطروحة، وكل قاعدة.</p></div>
+  <div class="text"><h2>نعلّم ما يهمك فقط</h2><p>المسموح لك هذا الفصل، مع مصدره في الدليل.</p></div>
+  <div class="text"><h2>ثم يصبح أسبوعك</h2><p>15 ساعة، بلا محاضرات الساعة 8، والخميس فاضٍ.</p>{% if not g.user %}<div class="start"><a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a></div>{% endif %}</div>
+</div></div></div>
+<noscript><style>#track { height: auto; } #stage { height: auto; } .text { position: static; opacity: 1; padding-block: 1.5rem; }</style></noscript>
 {% endblock %}
 {% block content %}
 <section class="part">
@@ -76,5 +46,5 @@
   <h2>خطتك لك وحدك</h2>
   <p>لا يراها طالب آخر ولا مسؤول التسجيل. واسمك ورقمك الجامعي لا يصلان إلى أي نموذج ذكاء اصطناعي.</p>
 </section>
-<script src="{{ url_for('static', filename='home.js') }}" defer></script>
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='landing.js') }}"></script>{% endblock %}

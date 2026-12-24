@@ -69,12 +69,6 @@ def student_row(table, row_id):
     return row
 
 
-@auth.get("/schedules/<int:schedule_id>")
-@student_required
-def schedule(schedule_id):
-    return render_template("schedule.html", schedule=student_row("schedules", schedule_id))
-
-
 @auth.route("/signup", methods=["GET", "POST"])
 def signup():
     error = None
@@ -108,7 +102,7 @@ def login():
     error = None
     if request.method == "POST":
         user = get_db().execute(
-            "SELECT id, password_hash FROM users WHERE username = ?",
+            "SELECT id, password_hash, role FROM users WHERE username = ?",
             (request.form.get("username", "").strip(),),
         ).fetchone()
         password = request.form.get("password", "")
@@ -117,7 +111,7 @@ def login():
         elif check_password_hash(user["password_hash"], password):
             session.clear()
             session["user_id"] = user["id"]
-            return redirect(url_for("home"))
+            return redirect(url_for("plans.upload" if user["role"] == "student" else "home"))
         error = "اسم المستخدم أو كلمة المرور غير صحيحة."
     return render_template("auth.html", signup=False, error=error)
 

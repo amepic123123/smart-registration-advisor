@@ -33,7 +33,9 @@ def _load_key(path):
 
 
 def create_app(config=None):
+    from advice import advice
     from auth import auth
+    from plans import plans
     from guide_page import guide_bp
 
     config = config or {}
@@ -46,7 +48,9 @@ def create_app(config=None):
     if not app.secret_key:
         app.secret_key = _load_key(instance / "secret_key")
 
+    app.register_blueprint(plans)
     app.register_blueprint(auth, cli_group=None)
+    app.register_blueprint(advice)
     app.register_blueprint(guide_bp)
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
@@ -59,5 +63,15 @@ def create_app(config=None):
     return app
 
 
+def load_env(path=Path(__file__).with_name(".env")):
+    """Keys live in .env, which Git ignores. Only a real start reads it, so tests never reach a model."""
+    if path.exists():
+        for line in path.read_text().splitlines():
+            key, found, value = line.partition("=")
+            if found and key.strip() and not key.lstrip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip())
+
+
 if __name__ == "__main__":
+    load_env()
     create_app().run()

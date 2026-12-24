@@ -14,6 +14,10 @@ _DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹٫", "012345678
 _GRADES = set("A A- B+ B B- C+ C C- D+ D F W I P".split())
 
 
+class NoText(ValueError):
+    """A scanned PDF needs the image reader."""
+
+
 @dataclass(frozen=True)
 class PDFPlan:
     rows: tuple[PlanRow, ...]
@@ -65,7 +69,7 @@ def _course(line):
     code, title, credits, marks = cells
     code = "".join(code)
     hours = "".join(credits)
-    grade = "".join(marks) or None
+    grade = _symbol(_logical("".join(marks))) or None
     if not (title or code) or not (hours or grade):
         return None
     if not (re.search(r"\d", code) or re.fullmatch(r"\d{1,2}", hours) or grade in _GRADES):
@@ -91,6 +95,14 @@ def _logical(word):
     return unicodedata.normalize("NFKC", word)
 
 
+def _symbol(mark):
+    """The Arabic symbols أ ب ج د هـ are A B C D F. Anything else is returned as printed."""
+    letter = mark.replace("ـ", "")
+    if letter[:1] in ("+", "-"):
+        letter = letter[1:] + letter[0]
+    return letter.translate(str.maketrans("أبجده", "ABCDF")) if re.fullmatch("[أبجده][+-]?", letter) else mark
+
+
 def _report_grade(mark):
     mark = mark.replace("ـ", "")
     if mark == "ناجح":
@@ -106,7 +118,7 @@ def _report_grade(mark):
         return None, False, False
     if mark[0] in "+-":
         mark = mark[1:] + mark[0]
-    grade = mark.translate(str.maketrans("أبجده", "ABCDF")) if re.fullmatch("[أبجده][+-]?", mark) else mark
+    grade = _symbol(mark)
     return grade, False, grade not in _GRADES
 
 
@@ -196,7 +208,7 @@ def _parse(xml):
                 if label == "الساعات" and "التراكمي" in labels and re.fullmatch(r"\d{1,3}", number):
                     hours = int(number)
     if not has_text:
-        raise ValueError("لا يوجد نص في الملف. استخدم قارئ الصور.")
+        raise NoText("لا يوجد نص في الملف. استخدم قارئ الصور.")
     return PDFPlan(tuple(rows), gpa, hours)
 
 
