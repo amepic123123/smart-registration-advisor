@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_parts.html" import reason %}
+{% block title %}المواد المتاحة لي{% endblock %}
+{% macro rows(items) %}
+<table class="courses">
+  <thead><tr><th scope="col">المادة</th><th scope="col">السبب</th></tr></thead>
+  <tbody>
+    {% for d in items %}
+    <tr><th scope="row"><b>{{ d.course.name }}</b><br>{{ d.course.code }}، {{ d.course.hours }} ساعات</th>
+      <td>{% for r in d.reasons %}<div>{{ reason(r.text, r.article) }}</div>{% endfor %}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+{% block content %}
+<section class="part">
+  <h1>المواد المتاحة لي</h1>
+  {% if open_now %}
+  <p>يمكنك تسجيل {{ open_now | length }} من مواد الجامعة هذا الفصل. اضغط رقم المادة في الدليل لترى نصها.</p>
+  <p><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a></p>
+  {{ rows(open_now) }}
+  {% else %}<p role="alert">لا توجد مادة متاحة لك في جدول هذا الفصل. الأسباب في الأسفل.</p>{% endif %}
+</section>
+{% if blocked %}<section class="part"><h2>غير متاحة الآن ({{ blocked | length }})</h2>{{ rows(blocked) }}</section>{% endif %}
+{% if finished %}
+<section class="part"><h2>أنهيتها ({{ finished | length }})</h2>
+  <details><summary>اعرض المواد التي نجحت فيها</summary>{{ rows(finished) }}</details>
+</section>
+{% endif %}
+{% endblock %}

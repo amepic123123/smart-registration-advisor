@@ -83,7 +83,7 @@ def repeats(sections, standing, **_):
     for s in sections:
         grade = standing.grades.get(s.course_code)
         if not can_repeat(grade):
-            yield Violation("R7", 12, (s.course_code,), f"نجحت في {s.course_code} بعلامة {grade} ولا يمكن إعادتها")
+            yield Violation("R7", 12, (s.course_code,), f"نجحت في {s.course_code} بتقدير {grade}، ولا يجوز إعادة مادة نجحت فيها بتقدير C أو أعلى")
 
 
 def one_section(sections, **_):

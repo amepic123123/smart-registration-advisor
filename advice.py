@@ -1,0 +1,178 @@
+"""Student pages: what can I take, build my schedule, saved schedules."""
+import json
+import re
+from dataclasses import replace
+from functools import lru_cache
+
+from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+
+from ai_client import AIUnavailable, understand
+from app import get_db
+from auth import student_required, student_row
+from eligibility import decide
+from gpa import GRADUATION_HOURS, standing
+from guide import load_guide
+from models import DAYS, WISH_TYPES, request_from_json
+from request_parser import parse_plain
+from rules import can_repeat, on_probation, passed
+from solver import DAYS_AR, build, describe, find_courses
+from store import current_dataset, load_plan
+
+advice = Blueprint("advice", __name__)
+MAX_TEXT, MAX_WISHES = 1000, 16
+
+
+@lru_cache(1)
+def _guide():
+    return load_guide()
+
+
+@advice.app_template_global()
+def source(article, about=""):
+    """The guide's own words for a reason, or None."""
+    found = _guide().article(article) if article else None
+    return found and {"number": found.number, "title": found.title, "page": found.page, "quote": _guide().quote_for(article, about)}
+
+
+def _named(text, catalog):
+    """Rules speak in course numbers. Students know the names."""
+    return re.sub(r"\w+", lambda m: f"«{catalog[m[0]].name}»" if m[0] in catalog else m[0], text)
+
+
+def _student():
+    """(catalog, timetable, standing) of the logged-in student, or None before a plan is confirmed."""
+    data, plan = current_dataset(get_db()), load_plan(get_db(), g.user["id"])
+    if not data or not plan:
+        return None
+    _, catalog, timetable = data
+    return catalog, timetable, standing(plan.rows, catalog, GRADUATION_HOURS)
+
+
+def _not_ready():
+    return render_template("not_ready.html")
+
+
+@advice.get("/courses")
+@student_required
+def courses():
+    student = _student()
+    if not student:
+        return _not_ready()
+    catalog, timetable, status = student
+    open_now, finished, blocked = [], [], []
+    for d in decide(status, catalog, timetable).values():
+        d = replace(d, reasons=tuple(replace(r, text=_named(r.text, catalog)) for r in d.reasons))
+        grade = status.grades.get(d.course.code)
+        (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)
+    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished)
+
+
+def _understand(text, catalog):
+    """Return (request, whether ChatGPT helped). Plain code takes over whenever the text cannot be sent."""
+    who = get_db().execute("SELECT full_name, university_number FROM student_identity WHERE student_id = ?", (g.user["id"],)).fetchone()
+    try:
+        if who:
+            return understand(get_db(), text, who["full_name"], who["university_number"], tuple(catalog)), True
+    except AIUnavailable:
+        pass
+    return parse_plain(text), False
+
+
+def _form_request():
+    """The request as the student confirmed it. It can only hold known wishes, never a change of rules."""
+    kinds, values, firm = (request.form.getlist(key) for key in ("type", "value", "kind"))
+    hours = request.form.get("hours", "").strip()
+    if not len(kinds) == len(values) == len(firm) <= MAX_WISHES or not (hours == "" or hours.isascii() and hours.isdigit() and len(hours) < 4):
+        abort(400)
+    wishes = [({"type": t, "value": v}, k) for t, v, k in zip(kinds, values, firm)]
+    try:
+        return request_from_json({"hours": int(hours) if hours else None, "unclear": [],
+                                  "conditions": [w for w, k in wishes if k == "condition"],
+                                  "preferences": [w for w, k in wishes if k == "preference"]})
+    except ValueError:
+        abort(400)
+
+
+def _wish_rows(wanted, catalog):
+    rows = []
+    for kind, wishes in (("condition", wanted.conditions), ("preference", wanted.preferences)):
+        for wish in wishes:
+            found = find_courses(wish.value, catalog) if WISH_TYPES[wish.type] == "course" else ()
+            text = describe(wish)
+            if len(found) == 1:
+                text = text.replace(wish.value, catalog[found[0]].name)
+            rows.append({"type": wish.type, "value": wish.value, "kind": kind, "text": text,
+                         "choices": [catalog[c] for c in found] if wish.type == "include_course" and len(found) > 1 else []})
+    return rows
+
+
+def _card(schedule, catalog):
+    """A schedule as plain data, for the page and for saving."""
+    rows, lectures = [], []
+    for s in schedule.sections:
+        name, times = catalog[s.course_code].name, {}
+        for m in sorted(s.meetings, key=lambda m: DAYS.index(m.day)):
+            times.setdefault(f"{m.start // 60}:{m.start % 60:02} - {m.end // 60}:{m.end % 60:02}", []).append(DAYS_AR[m.day])
+            lectures.append({"id": s.course_code, "name": name, "day": DAYS.index(m.day), "start": m.start, "end": m.end})
+        rows.append({"code": s.course_code, "name": name, "section": s.number, "hours": catalog[s.course_code].hours, "room": s.room,
+                     "times": [f"{'، '.join(days)} {time}" for time, days in times.items()]})
+    return {"hours": schedule.hours, "days": len({x["day"] for x in lectures}), "lectures": lectures, "rows": rows, "notes": list(schedule.notes),
+            "key": "|".join(f"{s.course_code}:{s.number}" for s in schedule.sections)}
+
+
+def _results(wanted, student):
+    catalog, timetable, status = student
+    allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
+    result = build(wanted, status, catalog, timetable, allowed)
+    return result, [_card(s, catalog) for s in result.schedules]
+
+
+@advice.route("/schedule", methods=["GET", "POST"])
+@student_required
+def schedule():
+    student = _student()
+    if not student:
+        return _not_ready()
+    if request.method == "GET":
+        return render_template("build.html", step="ask")
+    text = request.form.get("text", "").strip()
+    if not text or len(text) > MAX_TEXT:
+        return render_template("build.html", step="ask", text=text[:MAX_TEXT], error=f"اكتب طلبك في {MAX_TEXT} حرف كحد أقصى.")
+    wanted, helped = _understand(text, student[0])
+    return render_template("build.html", step="confirm", text=text, wanted=wanted, rows=_wish_rows(wanted, student[0]), helped=helped)
+
+
+@advice.post("/schedule/results")
+@student_required
+def results():
+    student = _student()
+    if not student:
+        return _not_ready()
+    wanted = _form_request()
+    result, cards = _results(wanted, student)
+    return render_template("build.html", step="results", wanted=wanted, rows=_wish_rows(wanted, student[0]), result=result, cards=cards,
+                           fewer=bool(cards and wanted.hours and cards[0]["hours"] != wanted.hours), probation=on_probation(student[2]))
+
+
+@advice.post("/schedules")
+@student_required
+def save():
+    student = _student()
+    if not student:
+        return _not_ready()
+    wanted = _form_request()
+    # Built again here, so only a schedule that passed every rule can be saved.
+    card = next((c for c in _results(wanted, student)[1] if c["key"] == request.form.get("key")), None)
+    if card is None or (wanted.hours and card["hours"] != wanted.hours and request.form.get("agreed") != str(card["hours"])):
+        abort(400)
+    db = get_db()
+    with db:
+        saved = db.execute("INSERT INTO schedules (student_id, plan_id, data) SELECT ?, max(id), ? FROM plans WHERE student_id = ? AND confirmed = 1",
+                           (g.user["id"], json.dumps(card, ensure_ascii=False), g.user["id"]))
+    return redirect(url_for("advice.saved", schedule_id=saved.lastrowid))
+
+
+@advice.get("/schedules/<int:schedule_id>")
+@student_required
+def saved(schedule_id):
+    return render_template("schedule.html", card=json.loads(student_row("schedules", schedule_id)["data"]))

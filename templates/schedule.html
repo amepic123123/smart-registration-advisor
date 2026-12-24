@@ -1,8 +1,14 @@
 {% extends "base.html" %}
+{% from "_week.html" import week %}
+{% from "_parts.html" import course_table %}
 {% block title %}جدولي المحفوظ{% endblock %}
 {% block content %}
-<section class="panel">
+<section class="part">
   <h1>جدولي المحفوظ</h1>
-  <pre dir="auto">{{ schedule.data }}</pre>
+  <p data-rafeeq="happy">حفظنا جدولك: {{ card.hours }} ساعة في {{ card.days }} أيام.</p>
+  <p>هذا اقتراح وليس تسجيلًا. ثبّت المواد في نظام الجامعة قبل انتهاء فترة التسجيل.</p>
+  {{ week(card.lectures) }}
+  {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+  {{ course_table(card) }}
 </section>
 {% endblock %}

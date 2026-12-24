@@ -1,3 +1,4 @@
+import json
 import re
 import unittest
 from tempfile import TemporaryDirectory
@@ -48,7 +49,8 @@ class AuthTests(unittest.TestCase):
         with self.app.app_context(), get_db() as db:
             db.execute("INSERT INTO datasets VALUES (1, '[]', '[]')")
             db.execute("INSERT INTO plans VALUES (1, 1, 1, '{}', 1)")
-            db.execute("INSERT INTO schedules VALUES (1, 1, 1, '<b>TEST101</b>')")
+            card = {"hours": 12, "days": 0, "lectures": [], "rows": [], "notes": ["<b>TEST101</b>"]}
+            db.execute("INSERT INTO schedules VALUES (1, 1, 1, ?)", (json.dumps(card),))
 
         path = "/schedules/1"
         self.assertEqual(self.client.get(path).location, "/login")

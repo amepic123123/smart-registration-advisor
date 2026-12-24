@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}ابدأ بخطتك{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>ابدأ بخطتك</h1>
+  <p>نحتاج خطتك الدراسية بعد أن تراجعها وتؤكدها، ثم نعرض لك المواد المتاحة ونبني جدولك.</p>
+  <p><a class="button" href="{{ url_for('plans.upload') }}">افتح خطتي</a></p>
+</section>
+{% endblock %}

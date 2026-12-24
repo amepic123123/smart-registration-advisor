@@ -12,7 +12,7 @@ DEFAULT_HOURS = 15
 MAX_CONDITIONS, MAX_PREFERENCES = 10, 6
 SET_STEPS = 15_000  # of the budget, for listing the course sets of one combination of wishes
 BUDGET = 200_000  # search steps per question, so a hard request ends at the same point every time
-_DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس",
+DAYS_AR = {"sunday": "الأحد", "monday": "الاثنين", "tuesday": "الثلاثاء", "wednesday": "الأربعاء", "thursday": "الخميس",
             "friday": "الجمعة", "saturday": "السبت"}
 _LETTERS = str.maketrans("أإآىة٠١٢٣٤٥٦٧٨٩", "ااايه0123456789", "ًٌٍَُِّْـ")
 
@@ -48,8 +48,8 @@ def find_courses(text, catalog):
             or tuple(code for code, name in names.items() if set(wanted.split()) <= set(name.split())))
 
 
-def _describe(wish):
-    value = _DAYS_AR.get(wish.value, wish.value)
+def describe(wish):
+    value = DAYS_AR.get(wish.value, wish.value)
     return {"no_start_at": f"لا محاضرات تبدأ الساعة {value}", "not_before": f"لا محاضرات قبل {value}", "not_after": f"لا محاضرات بعد {value}",
             "day_off": f"{value} فاضي", "include_course": f"تسجيل {value}", "exclude_course": f"بدون {value}"}[wish.type]
 
@@ -279,7 +279,7 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
                 return search.find(wanted, rest, (), must, count=1)
             except _OutOfSteps:
                 return False
-        blocking = [_describe(w) for w in conditions if reaches(w)]
+        blocking = [describe(w) for w in conditions if reaches(w)]
         text = f"أكبر عدد {'وجدناه' if search.partial else 'ممكن'} هو {hours} ساعة بدل {wanted}." if found else f"لا يوجد جدول من {low}{f' إلى {wanted}' if wanted > low else ''} ساعة يحقق كل شروطك."
         text += f" السبب: {' أو '.join(blocking)}." if blocking else " السبب: المواد المسموحة لك والمطروحة هذا الفصل لا تكفي دون تعارض."
         reasons.append(Reason(text))
@@ -290,7 +290,7 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
         if broken:  # must never happen: refuse rather than show it
             raise AssertionError(broken[0].rule)
         sections = tuple(sorted(sections, key=lambda s: s.course_code))
-        notes = [f"لم يتحقق تفضيلك: {_describe(w)}." + _because(w, sections, catalog) for w in dropped if not _met(w, sections, catalog)]
+        notes = [f"لم يتحقق تفضيلك: {describe(w)}." + _because(w, sections, catalog) for w in dropped if not _met(w, sections, catalog)]
         for s in sections:
             course = catalog[s.course_code]
             waiting = [c for c in course.prerequisites if c in standing.in_progress and not passed(standing.grades.get(c))]

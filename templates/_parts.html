@@ -1,0 +1,28 @@
+{# A reason with the guide's exact words behind it. #}
+{% macro reason(text, article) %}
+{{ text }}
+{% set s = source(article, text) %}
+{% if s %}<details class="source"><summary>المادة {{ s.number }}، صفحة {{ s.page }}</summary><blockquote>{{ s.quote }}</blockquote></details>{% endif %}
+{% endmacro %}
+
+{# The courses of one schedule. card comes from advice._card. #}
+{% macro course_table(card) %}
+<table class="courses">
+  <thead><tr><th scope="col">المادة</th><th scope="col">الموعد</th></tr></thead>
+  <tbody>
+    {% for r in card.rows %}
+    <tr><th scope="row"><b>{{ r.name }}</b><br>{{ r.code }}، شعبة {{ r.section }}، {{ r.hours }} ساعات</th>
+      <td>{% for t in r.times %}{{ t }}<br>{% else %}بلا موعد محدد<br>{% endfor %}{{ r.room }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endmacro %}
+
+{# The request the student confirmed, carried to the next step. #}
+{% macro carry(wanted) %}
+<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<input type="hidden" name="hours" value="{{ wanted.hours or '' }}">
+{% for kind, wishes in [("condition", wanted.conditions), ("preference", wanted.preferences)] %}{% for w in wishes %}
+<input type="hidden" name="type" value="{{ w.type }}"><input type="hidden" name="value" value="{{ w.value }}"><input type="hidden" name="kind" value="{{ kind }}">
+{% endfor %}{% endfor %}
+{% endmacro %}

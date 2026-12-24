@@ -69,12 +69,6 @@ def student_row(table, row_id):
     return row
 
 
-@auth.get("/schedules/<int:schedule_id>")
-@student_required
-def schedule(schedule_id):
-    return render_template("schedule.html", schedule=student_row("schedules", schedule_id))
-
-
 @auth.route("/signup", methods=["GET", "POST"])
 def signup():
     error = None
