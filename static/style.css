@@ -95,8 +95,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Home: the scroll story, driven by landing.js */
 .home .top { position: absolute; inset-inline: 0; top: 0; z-index: 5; border: 0; }
 .home .top :is(a, button) { color: #fff; }
-.home .top nav :is(a, button) { padding: .4rem .8rem; border-radius: 8px; background: #0b2590; }
-.home .top nav { gap: .6rem; }
+.home .top nav :is(a, button) { padding: .4rem .65rem; border-radius: 8px; background: #0b2590; }
+.home .top nav { gap: .5rem; font-size: .9375rem; }
+.home .top nav :is(a, button) { font-size: inherit; }
 .story { background: var(--blue); color: #fff; overflow-x: clip; }
 .story * { min-width: 0; }
 .story .start { margin-top: 1.5rem; }
