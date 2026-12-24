@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import combinations, islice
 
-from models import Schedule, WISH_TYPES, parse_time
+from models import DAYS, Schedule, WISH_TYPES, parse_time
 from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, check, corequisites, hard_courses, hour_limit, meetings_clash,
                    on_probation, passed)
 
@@ -46,6 +46,14 @@ def find_courses(text, catalog):
     names = {code: _plain(course.name) for code, course in catalog.items()}
     return (tuple(code for code in names if _plain(code) == wanted) or tuple(code for code, name in names.items() if name == wanted)
             or tuple(code for code, name in names.items() if set(wanted.split()) <= set(name.split())))
+
+
+def section_times(section):
+    """Its lectures as text, with the days that share a time together."""
+    times = {}
+    for m in sorted(section.meetings, key=lambda m: DAYS.index(m.day)):
+        times.setdefault(f"{m.start // 60}:{m.start % 60:02} - {m.end // 60}:{m.end % 60:02}", []).append(DAYS_AR[m.day])
+    return [f"{'، '.join(days)} {time}" for time, days in times.items()]
 
 
 def describe(wish):

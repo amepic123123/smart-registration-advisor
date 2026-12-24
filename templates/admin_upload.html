@@ -3,50 +3,37 @@
 {% block content %}
 <section class="panel panel-wide">
   <h1>رفع بيانات الجامعة</h1>
-  <p class="lead">ارفع ملف دليل المواد وملف الجدول الدراسي بصيغة CSV. لا تُستبدل البيانات الحالية إلا بعد التحقق من صحة الملفات الجديدة بالكامل.</p>
+  <p class="lead">اختر دليل المواد والجدول الدراسي معاً بصيغة CSV، بأي ترتيب وأي اسم. نعرف كل ملف من أعمدته. لا نستبدل البيانات الحالية إلا إذا كانت الملفات سليمة بالكامل.</p>
 
   <section class="admin-status" aria-live="polite">
-    {% if saved and summary %}
-    <p class="admin-success" data-rafeeq="happy">تم اعتماد البيانات الجديدة بنجاح: {{ summary.courses }} مادة و{{ summary.sections }} شعبة.</p>
+    {% if read %}
+    <p class="admin-success" data-rafeeq="happy">اعتمدنا {{ read | join(" و") }}. البيانات الآن: {{ summary.courses }} مادة و{{ summary.sections }} شعبة.</p>
     {% elif summary %}
     <p>البيانات المعتمدة حالياً: {{ summary.courses }} مادة و{{ summary.sections }} شعبة.</p>
     {% else %}
     <p>لا توجد بيانات مرفوعة بعد. ارفع الملفين معاً في المرة الأولى.</p>
     {% endif %}
+    {% if summary %}<p><a href="{{ url_for('admin.courses') }}">اعرض المواد</a></p>{% endif %}
   </section>
 
-  {% if errors or catalog_errors or timetable_errors %}
+  {% if missing or problems %}
   <section class="admin-errors" role="alert">
-    <h2>لم تُستبدل البيانات لوجود أخطاء في الملفات</h2>
-    {% if errors %}
+    <h2>{{ missing or "لم نستبدل البيانات لوجود أخطاء في الملفات" }}</h2>
+    {% for name, errors in problems %}
+    <h3><bdi>{{ name }}</bdi></h3>
     <ul>
       {% for msg in errors %}<li>{{ msg }}</li>{% endfor %}
     </ul>
-    {% endif %}
-    {% if catalog_errors %}
-    <h3>أخطاء دليل المواد (catalog)</h3>
-    <ul>
-      {% for msg in catalog_errors %}<li>{{ msg }}</li>{% endfor %}
-    </ul>
-    {% endif %}
-    {% if timetable_errors %}
-    <h3>أخطاء الجدول الدراسي (timetable)</h3>
-    <ul>
-      {% for msg in timetable_errors %}<li>{{ msg }}</li>{% endfor %}
-    </ul>
-    {% endif %}
+    {% endfor %}
   </section>
   {% endif %}
 
   <form method="post" action="{{ url_for('admin.upload') }}" enctype="multipart/form-data">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>دليل المواد (CSV)
-      <input type="file" name="catalog" accept=".csv,text/csv">
+    <label>ملفات الجامعة (CSV)
+      <input type="file" name="files" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" multiple required>
     </label>
-    <label>الجدول الدراسي (CSV)
-      <input type="file" name="timetable" accept=".csv,text/csv">
-    </label>
-    <button class="button">التحقق ورفع البيانات</button>
+    <button class="button">تحقق وارفع</button>
   </form>
 </section>
 {% endblock %}

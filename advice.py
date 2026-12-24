@@ -15,7 +15,7 @@ from guide import load_guide
 from models import DAYS, WISH_TYPES, PlanRow, request_from_json
 from request_parser import parse_plain
 from rules import can_repeat, on_probation, passed
-from solver import DAYS_AR, build, describe, find_courses
+from solver import build, describe, find_courses, section_times
 from store import current_dataset, load_plan
 from what_if import delays
 
@@ -142,12 +142,11 @@ def _card(schedule, catalog):
     """A schedule as plain data, for the page and for saving."""
     rows, lectures = [], []
     for s in schedule.sections:
-        name, times = catalog[s.course_code].name, {}
+        name = catalog[s.course_code].name
         for m in sorted(s.meetings, key=lambda m: DAYS.index(m.day)):
-            times.setdefault(f"{m.start // 60}:{m.start % 60:02} - {m.end // 60}:{m.end % 60:02}", []).append(DAYS_AR[m.day])
             lectures.append({"id": s.course_code, "name": name, "day": DAYS.index(m.day), "start": m.start, "end": m.end})
         rows.append({"code": s.course_code, "name": name, "section": s.number, "hours": catalog[s.course_code].hours, "room": s.room,
-                     "times": [f"{'، '.join(days)} {time}" for time, days in times.items()]})
+                     "times": section_times(s)})
     return {"hours": schedule.hours, "days": len({x["day"] for x in lectures}), "lectures": lectures, "rows": rows, "notes": list(schedule.notes),
             "key": "|".join(f"{s.course_code}:{s.number}" for s in schedule.sections)}
 
