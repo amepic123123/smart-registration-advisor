@@ -152,6 +152,11 @@ class AdviceTests(unittest.TestCase):
             self.assertEqual("TST5" in self.client.get("/courses").text, lists_all)
             self.assertEqual("TST5" in self.client.get("/what-if").text, lists_all)
 
+    def test_what_if_keeps_the_scale_of_the_plan(self):
+        self.plan(plan=PDFPlan((PlanRow("TST8", "مادة منجزة", 3, "A"),), 3.75, 3))
+        page = self.post("/what-if", course="TST1", case="fail").text
+        self.assertIn("يصبح معدلك 1.88 بدل 3.75", page)
+
     def test_same_name_under_another_number(self):
         self.plan([s for s in SECTIONS if s.course_code != "TST1"] + [Section("NEW1", "1", name=COURSES["TST1"].name, hours=3)])
         self.assertIn(f"يوجد اسم مشابه في الجدول وهو {COURSES['TST1'].name} (NEW1)", self.client.get("/courses").text)

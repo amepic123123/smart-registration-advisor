@@ -105,6 +105,7 @@
         <tr><th scope="row">الخطة</th><td>{{ plan.printed_gpa if plan.printed_gpa is not none else '—' }}</td><td>{{ plan.printed_hours if plan.printed_hours is not none else '—' }}</td></tr>
       </tbody>
     </table>
+    {% if university_scale %}<p>حسبنا المعدل بسلم الجامعة الهاشمية (A+ = 4، A = 3.75، A- = 3.5)، لأنه يعطي المعدل المطبوع في خطتك تمامًا.</p>{% endif %}
     {% if confirmed and mismatch %}
       <p>راجعت الفرق بين الحساب والخطة المطبوعة وأكّدت استخدام الحساب الجديد.</p>
     {% endif %}
@@ -112,7 +113,7 @@
       <button name="action" value="save" class="button recalc" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
       {% if mismatch %}
         <p role="alert">تختلف النتيجة عن الخطة المطبوعة. راجع العلامات والساعات، خصوصًا المواد المعادة.</p>
-        <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15)، وA+ نحسبها 4.0 أيضًا. إذا كانت جامعتك تستخدم سلمًا آخر فقد يختلف المعدل قليلًا.</p>
+        <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15)، وA+ نحسبها 4.0 أيضًا. جرّبنا سلم الجامعة الهاشمية أيضًا ولم يعطِ المعدل المطبوع.</p>
         <label class="difference"><input type="checkbox" name="accept_difference" value="yes" required> راجعت الفرق وأوافق على استخدام الحساب الجديد.</label>
       {% endif %}
       <button class="button" name="action" value="confirm">تأكيد خطتي</button>

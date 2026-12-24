@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from app import create_app, get_db
 from eligibility import decide
-from gpa import standing
+from gpa import UNIVERSITY_POINTS, scale_for, standing
 from importer import load_catalog, load_timetable
 from models import PlanRow, Request
 from ocr_reader import TableNotFound
@@ -96,6 +96,17 @@ class PlanTests(unittest.TestCase):
         self.post(second, action="confirm")
         with self.app.app_context():
             self.assertEqual(load_plan(get_db(), 1), new)
+
+    def test_scale_is_the_one_that_gives_the_printed_average(self):
+        rows = (PlanRow("X1", "مادة أولى", 3, "A+"), PlanRow("X2", "مادة ثانية", 3, "A"), PlanRow("X3", "مادة ثالثة", 3, "D"))
+        for printed, university in ((3.08, True), (3.0, False), (2.0, False), (None, False)):  # both scales, no match, not printed
+            plan = PDFPlan(rows, printed, 9)
+            points = scale_for(plan, rows)
+            self.assertEqual(points is UNIVERSITY_POINTS, university)
+            self.assertEqual(standing(rows, points=points).gpa, 3.08 if university else 3.0)
+            page = self.client.get(self.draft(plan)).text
+            self.assertEqual("بسلم الجامعة الهاشمية (" in page, university)
+            self.assertEqual("accept_difference" in page, printed == 2.0)
 
     def test_question_cannot_be_skipped(self):
         url = self.draft(PDFPlan((replace(ROW, grade="س", unclear=("grade",)),), 3.0, 3))
