@@ -38,6 +38,20 @@ class AuthTests(unittest.TestCase):
         with self.client.session_transaction() as session:
             self.assertEqual(set(session), {"user_id"})
 
+    def test_second_tap_on_login_and_error_pages(self):
+        self.signup("first")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', self.client.get("/login").text)[1]
+        form = {"username": "first", "password": "example-pass", "csrf_token": token}
+        for _ in range(2):  # the first tap ends the session the second one was sent from
+            self.assertEqual(self.client.post("/login", data=form).location, "/plan")
+        stale = self.client.post("/plan", data={"csrf_token": token})
+        self.assertEqual(stale.status_code, 400)
+        self.assertIn("ارجع إلى البداية", stale.text)
+        missing = self.client.get("/nothing-here")
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn("الصفحة غير موجودة", missing.text)
+        self.assertEqual(self.app.test_client().post("/login", data=form).status_code, 400)  # no session, no login
+
     def test_schedule_privacy(self):
         self.signup("first")
         self.signup("second")

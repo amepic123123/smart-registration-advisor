@@ -18,18 +18,24 @@ def csrf_token():
     return session["csrf_token"]
 
 
+def _start(user):
+    return redirect(url_for("plans.upload" if user["role"] == "student" else "home"))
+
+
 @auth.before_app_request
 def check_request():
-    if request.method == "POST":
-        expected = session.get("csrf_token")
-        supplied = request.form.get("csrf_token", "")
-        if not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
-            abort(400)
     g.user = None
     if "user_id" in session:
         g.user = get_db().execute(
             "SELECT id, role FROM users WHERE id = ?", (session["user_id"],)
         ).fetchone()
+    if request.method == "POST":
+        expected = session.get("csrf_token")
+        supplied = request.form.get("csrf_token", "")
+        if not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
+            if g.user and request.endpoint == "auth.login":
+                return _start(g.user)  # the button was tapped twice and the first tap logged in
+            abort(400)
 
 
 @auth.after_app_request
@@ -111,7 +117,7 @@ def login():
         elif check_password_hash(user["password_hash"], password):
             session.clear()
             session["user_id"] = user["id"]
-            return redirect(url_for("plans.upload" if user["role"] == "student" else "home"))
+            return _start(user)
         error = "اسم المستخدم أو كلمة المرور غير صحيحة."
     return render_template("auth.html", signup=False, error=error)
 
