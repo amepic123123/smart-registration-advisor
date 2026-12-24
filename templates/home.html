@@ -2,7 +2,7 @@
 {% block page %}home{% endblock %}
 {% block hero %}
 <div class="story"><div id="track"><div id="stage">
-  <div id="world"></div>
+  <div id="world" aria-hidden="true"></div>
   <div class="text"><h1>أربعة ملفات. جدول واحد.</h1><p>خطتك ومواد الجامعة وجدول الشعب ودليل التسجيل، نقرؤها معًا بدلًا منك.</p>{% if not g.user %}<div class="start"><a class="button" href="{{ url_for('auth.signup') }}">أنشئ حسابك</a><a href="{{ url_for('auth.login') }}">عندي حساب</a></div>{% endif %}</div>
   <div class="text"><h2>كنت تقرؤها واحدًا واحدًا</h2><p>وخطأ واحد قد يكلفك فصلًا كاملًا.</p></div>
   <div class="text"><h2>الآن تُقرأ معًا</h2><p>كل مادة نجحت فيها، وكل شعبة مطروحة، وكل قاعدة.</p></div>

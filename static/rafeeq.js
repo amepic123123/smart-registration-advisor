@@ -8,7 +8,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 const style = document.createElement('style');
 style.textContent = `
-.rafeeq { position: fixed; left: 0; top: 0; width: ${SIZE}px; height: ${SIZE * 1.12}px; margin: ${-SIZE * .56}px ${-SIZE / 2}px; padding: 0; border: 0; background: none; cursor: grab; z-index: 60; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; will-change: transform; }
+.rafeeq { position: fixed; left: 0; top: 0; width: ${SIZE}px; height: ${SIZE * 1.12}px; margin: ${-SIZE * .56}px ${-SIZE / 2}px; padding: 0; border: 0; background: none; cursor: grab; z-index: 60; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; will-change: transform; transition: opacity .15s; }
+.rafeeq.aside { pointer-events: none; opacity: .3; }
 .rafeeq:active { cursor: grabbing; }
 .rafeeq:focus-visible { outline: 3px solid #ffe23d; outline-offset: 6px; border-radius: 40px; }
 .rafeeq svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 10px 10px rgb(5 16 70 / .35)); pointer-events: none; }
@@ -74,7 +75,7 @@ const engineOff = () => { if (engine) { engine.g.gain.setTargetAtTime(0, audio.c
 
 // ---- little things that fly off him
 const bit = (text, colour, size, dx, dy, time = 1100, x = at.x, y = at.y - 40) => {
-  if (calmMotion.matches && text !== '؟') return;
+  if (calmMotion.matches) return;
   const el = document.createElement('span'); el.className = 'rafeeq-bit'; el.setAttribute('aria-hidden', 'true');
   if (text) el.textContent = text; else Object.assign(el.style, { width: `${size}px`, height: `${size}px`, borderRadius: '50%', background: colour });
   Object.assign(el.style, { color: colour, fontSize: `${size}px` }); document.body.append(el);
@@ -106,7 +107,7 @@ const hop = (power = 420) => { if (!calmMotion.matches) { at.vy -= power; squash
 const rage = () => {
   pokes = 0; feel('mad', 5200); say(pick(['خلااااص!', 'قلت لك خلص!', 'هيك؟ طيب!'])); SOUND.rage();
   if (calmMotion.matches) return;
-  mode = 'fly'; modeEnd = now + 4600; way.until = 0; setTimeout(engineOn, 250);
+  mode = 'fly'; modeEnd = now + 4600; way.until = 0; setTimeout(() => { if (mode === 'fly') engineOn(); }, 250);
 };
 const land = caught => {
   engineOff(); mode = 'dock'; grudge = now + 9000;
@@ -158,6 +159,12 @@ const MOUTH = { idle: 'M55 70q5 4 10 0', happy: 'M52 67q8 10 16 0', cross: 'M54 
 const LID = { cross: [8, 14], mad: [10, 24] };
 const show = (el, on) => { el.style.display = on ? '' : 'none'; };
 
+// A button or field underneath him must get the tap, so he fades and lets it through.
+const CONTROL = 'a, button, input, select, textarea, label, summary';
+const covers = () => [[0, 0], [-.4, -.4], [.4, -.4], [-.4, .4], [.4, .4]].some(([x, y]) =>
+  document.elementsFromPoint(at.x + x * SIZE, at.y + y * SIZE).some(el => el !== bot && el.closest(CONTROL)));
+setInterval(() => bot.classList.toggle('aside', mode === 'dock' && covers()), 120);
+
 let last = 0;
 const frame = time => {
   const dt = Math.min(.033, (time - last) / 1000 || .016); last = time; now = time;
@@ -188,20 +195,21 @@ const frame = time => {
   const lean = clamp(at.vx * .035, -34, 34) + (mood === 'confused' ? 15 : mood === 'sleep' ? 9 : 0);
   turnV += ((lean - turn) * 130 - turnV * 13) * dt; turn += turnV * dt;
   squashV += (-squash * 320 - squashV * 13) * dt; squash += squashV * dt;
-  spin += (spinTo - spin) * (1 - Math.exp(-7 * dt));
+  spin = still ? spinTo : spin + (spinTo - spin) * (1 - Math.exp(-7 * dt));
   const shake = mood === 'mad' && !still ? Math.sin(now / 16) * 2.4 : 0, stretch = still ? 0 : clamp(speed / 9000, 0, .16);
   bot.style.transform = `translate3d(${at.x + shake}px, ${at.y}px, 0) rotate(${turn + (mood === 'dizzy' && !still ? Math.sin(now / 130) * 13 : 0)}deg) rotateY(${spin % 360}deg) scale(${1 + clamp(squash, -.3, .3) - stretch * .5}, ${1 - clamp(squash, -.3, .3) + stretch})`;
 
   // hands trail behind, wave, hold his head or scratch it
+  const beat = still ? 0 : now;
   hands.forEach(h => {
-    let hx = 60 + h.side * 54, hy = 88 + Math.sin(now / 420 + h.side) * 2.500;
-    if (mood === 'happy') { hy = 60 + Math.sin(now / 90 + h.side) * 6; hx = 60 + h.side * 60; }
-    if (mood === 'mad') { hy = 66 + Math.sin(now / 45 + h.side * 2) * 7; }
+    let hx = 60 + h.side * 54, hy = 88 + Math.sin(beat / 420 + h.side) * 2.500;
+    if (mood === 'happy') { hy = 60 + Math.sin(beat / 90 + h.side) * 6; hx = 60 + h.side * 60; }
+    if (mood === 'mad') { hy = 66 + Math.sin(beat / 45 + h.side * 2) * 7; }
     if (mood === 'dizzy' || mood === 'wow') { hy = 74; hx = 60 + h.side * 47; }
     if (mood === 'cross') { hx = 60 + h.side * 13; hy = 97; }
     if (mood === 'think' && h.side > 0) { hx = 74; hy = 86; }
-    if (mood === 'confused' && h.side > 0) { hx = 98 + Math.sin(now / 80) * 4; hy = 26; }
-    if (now < wave && h.side > 0) { hx = 118 + Math.sin(now / 85) * 7; hy = 44; }
+    if (mood === 'confused' && h.side > 0) { hx = 98 + Math.sin(beat / 80) * 4; hy = 26; }
+    if (now < wave && h.side > 0) { hx = 118 + Math.sin(beat / 85) * 7; hy = 44; }
     h.vx += ((hx - at.vx * .018 - h.x) * 190 - h.vx * 15) * dt; h.vy += ((hy - at.vy * .018 - h.y) * 190 - h.vy * 15) * dt; h.x += h.vx * dt; h.y += h.vy * dt;
     p[h.side < 0 ? 'hl' : 'hr'].setAttribute('transform', `translate(${h.x.toFixed(1)} ${h.y.toFixed(1)})`);
   });
