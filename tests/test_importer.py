@@ -143,6 +143,20 @@ TST113,1,Sun,08:00,09:00
         with self.assertRaises(DataError):
             parse_catalog(broken)
 
+    def test_huge_digit_strings_do_not_crash_and_arabic_digits_work(self):
+        huge = "9" * 5000
+        with self.assertRaises(DataError):
+            parse_catalog(f"code,name,credits,difficulty\nTST101,مادة,{huge},2\n")
+        with self.assertRaises(DataError):
+            parse_catalog(f"code,name,credits,prerequisites,difficulty\nTST101,مادة,3,{huge}CH,2\n")
+        with self.assertRaises(DataError):
+            parse_timetable(f"code,section,days,start,end,seats\nTST101,1,Sun,08:00,09:00,{huge}\n")
+
+        arabic_cat = parse_catalog("code,name,credits,prerequisites,difficulty\nTST101,مادة,٣,٩٠CH,٢\n")
+        self.assertEqual(arabic_cat["TST101"], Course("TST101", "مادة", 3, 2, min_completed_hours=90))
+        arabic_tt = parse_timetable("code,section,days,start,end,seats,credits\nTST101,1,Sun,08:00,09:00,١٥,٣\n")
+        self.assertEqual(arabic_tt[0].seats, 15)
+
     def test_load_from_disk_and_missing_file(self):
         with TemporaryDirectory() as tmp:
             cat_path = Path(tmp) / "catalog.csv"
