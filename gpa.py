@@ -27,6 +27,7 @@ FINAL_GRADES = VALID_GRADES - NON_FINAL_GRADES
 PASSING_GRADES = frozenset(g for g in GRADE_POINTS if g != "F") | frozenset({"P"})
 
 PROBATION_GPA = 2.0  # Article 5
+OVERLOAD_GPA = 3.0  # Article 4
 GRADUATION_HOURS = 132  # Article 17
 
 
@@ -110,15 +111,18 @@ def standing(rows, catalog=None, graduation_hours=None):
         if counts_completed:
             completed_hours += hours
 
-    gpa = None
+    gpa = exact = None
     if gpa_hours > 0:
-        gpa = float((total_points / Decimal(gpa_hours)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        exact = total_points / Decimal(gpa_hours)
+        gpa = float(exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+        if any(exact < limit <= gpa for limit in (PROBATION_GPA, OVERLOAD_GPA)):
+            gpa = float(exact)  # rounding up must not lift a student over a limit
 
     hours_to_graduate = None if graduation_hours is None else max(0, graduation_hours - completed_hours)
     return Standing(
         grades=grades,
         gpa=gpa,
-        on_probation=gpa is not None and gpa < PROBATION_GPA,
+        on_probation=exact is not None and exact < PROBATION_GPA,
         in_progress=in_progress,
         completed_hours=completed_hours,
         hours_to_graduate=hours_to_graduate,

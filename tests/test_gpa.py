@@ -197,6 +197,26 @@ class GpaTest(unittest.TestCase):
         empty = standing([])
         self.assertEqual(empty, Standing(grades={}, gpa=None, on_probation=False, completed_hours=0))
 
+    def test_rounding_never_lifts_gpa_over_rule_limits(self):
+        # 249h of C (2.0) + 1h of D (1.0) = 499 / 250 = 1.996 -> must stay below 2.0 and on probation
+        near_probation = standing([row("TST101", "C", hours=249), row("TST102", "D", hours=1)])
+        self.assertLess(near_probation.gpa, 2.0)
+        self.assertEqual(near_probation.gpa, 1.996)
+        self.assertTrue(near_probation.on_probation)
+
+        # 249h of B (3.0) + 1h of C (2.0) = 749 / 250 = 2.996 -> must stay below 3.0 (no overload)
+        near_overload = standing([row("TST101", "B", hours=249), row("TST102", "C", hours=1)])
+        self.assertLess(near_overload.gpa, 3.0)
+        self.assertEqual(near_overload.gpa, 2.996)
+        self.assertFalse(near_overload.on_probation)
+
+        # Verify rules.check() enforces both limits on these standings
+        catalog = {f"C{n}": Course(f"C{n}", f"C{n}", 3, 2) for n in range(1, 8)}
+        five = [Section(f"C{n}", "1") for n in range(1, 6)]   # 15 hours
+        seven = [Section(f"C{n}", "1") for n in range(1, 8)]  # 21 hours
+        self.assertEqual([v.rule for v in check(five, near_probation, catalog, five)], ["R4"])
+        self.assertEqual([v.rule for v in check(seven, near_overload, catalog, seven, advisor_approved=True)], ["R4"])
+
     def test_hours_fallback_to_catalog_and_missing_hours(self):
         # Missing hours in plan row falls back to catalog (e.g. Military Science)
         result = standing([row("TST101", "A", hours=None)], catalog=COURSES)
