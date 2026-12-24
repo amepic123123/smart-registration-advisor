@@ -44,7 +44,7 @@ def _read_files(uploads):
 def upload():
     db = get_db()
     _, catalog, timetable = _current_dataset(db) or (None, None, None)
-    problems, missing, read = [], None, []
+    problems, missing, read, unknown = [], None, [], []
 
     if request.method == "POST":
         uploads = [f for f in request.files.getlist("files") if f.filename]
@@ -59,9 +59,10 @@ def upload():
         else:
             save_dataset(db, catalog, timetable)
             read = [KINDS[kind][0] for kind in KINDS if kind in found]
+            unknown = sorted({code for c in catalog.values() for code in c.prerequisites + c.corequisites} - set(catalog))
 
     summary = {"courses": len(catalog), "sections": len(timetable)} if catalog and timetable else None
-    return render_template("admin_upload.html", summary=summary, read=read, missing=missing, problems=problems)
+    return render_template("admin_upload.html", summary=summary, read=read, missing=missing, problems=problems, unknown=unknown)
 
 
 @admin_bp.get("/admin/courses")
