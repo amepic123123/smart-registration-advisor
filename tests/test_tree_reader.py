@@ -267,8 +267,8 @@ class TreePlanWebFlowTests(unittest.TestCase):
         saved = self.post(url, action="save", uni_comp_extra="6", uni_elec_extra="9", uni_done="yes", student_gpa="")
         self.assertEqual(saved.status_code, 200)
         # 4h (intro + lab) + 6h comp + 9h elec = 19 completed hours, GPA remains blank ('—')
-        self.assertIn("<td>19</td>", saved.text)
-        self.assertIn("<td>—</td>", saved.text)
+        self.assertIn("<dd>19</dd>", saved.text)
+        self.assertIn("<dd>—</dd>", saved.text)
 
         confirmed = self.post(url, action="confirm", uni_comp_extra="6", uni_elec_extra="9", uni_done="yes", student_gpa="")
         self.assertEqual(confirmed.location, url)

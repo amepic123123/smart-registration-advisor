@@ -4,11 +4,19 @@
 <section class="panel plan">
   <h1>خطتي الدراسية</h1>
   {% if latest %}
-    <p><a href="{{ url_for('plans.review', plan_id=latest.id) }}">{{ 'عرض خطتي المؤكدة' if latest.confirmed else 'متابعة مراجعة خطتي' }}</a></p>
+    {% if latest.confirmed %}
+    <p>خطتك مؤكدة. يمكنك بناء جدولك الآن.</p>
+    <p><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a></p>
+    <p><a href="{{ url_for('plans.review', plan_id=latest.id) }}">عرض خطتي المؤكدة</a></p>
+    {% else %}
+    <p>بقي أن تراجع خطتك وتؤكدها.</p>
+    <p><a class="button" href="{{ url_for('plans.review', plan_id=latest.id) }}">متابعة مراجعة خطتي</a></p>
+    {% endif %}
   {% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   {% if available %}
-    <p>ارفع خطتك الدراسية (ملف PDF أو صورة جدول العلامات أو صورة شجرة الخطة المعلَّمة) وراجع المواد قبل التأكيد.</p>
+    {% if latest %}<details class="fold"{{ " open" if error }}><summary>ارفع خطة بديلة</summary>{% endif %}
+    <p>ارفع ملف PDF، أو صورة جدول العلامات، أو صورة شجرة خطتك بعد وضع علامة على ما أنهيته. لن نستخدمها قبل تأكيدك.</p>
     <form method="post" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <label>ملف الخطة
@@ -17,6 +25,7 @@
       <p id="formats">PDF أو PNG أو JPEG حتى 10 ميغابايت. نحذف الملف بعد القراءة.</p>
       <button class="button">{{ 'رفع خطة بديلة' if latest else 'رفع الخطة ومراجعتها' }}</button>
     </form>
+    {% if latest %}</details>{% endif %}
   {% else %}
     <p>لم تجهز بيانات الفصل بعد. يمكنك رفع خطتك بعد أن يضيف مسؤول التسجيل دليل المواد والجدول.</p>
   {% endif %}

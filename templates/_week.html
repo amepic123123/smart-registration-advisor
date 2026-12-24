@@ -3,7 +3,7 @@
 {% set names = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"] %}
 {% set days = [4, lectures | map(attribute="day") | max | default(4, true)] | max + 1 %}
 {% set first = [480, lectures | map(attribute="start") | min | default(480, true)] | min // 60 * 60 %}
-{% set last = [900, lectures | map(attribute="end") | max | default(900, true)] | max %}
+{% set last = lectures | map(attribute="end") | max | default(900, true) %}
 {% set last = (last + 59) // 60 * 60 %}
 <div class="week" style="--rows: {{ (last - first) // 15 }}; --days: {{ days }}">
   {% for day in names[:days] %}

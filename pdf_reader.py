@@ -66,20 +66,21 @@ def _name(words):
     return " ".join(words)
 
 
-def _course(line):
+def _course(line, in_table):
+    """(row, term), or None. A row is never dropped because its term or its mark is damaged."""
     # Relative boundaries between code, title, credit hours, mark and term.
     # The term anchors a course row even when a cell is blank.
-    if not .82 < line[-1][0] < .96 or not re.fullmatch(r"20\d\d-\d", line[-1][1]):
-        return None
+    dated = .82 < line[-1][0] < .96 and re.fullmatch(r"20\d\d-\d", line[-1][1])
     cells = [[], [], [], []]
-    for x, text in line[:-1]:
-        if x >= .82:
-            return None
-        cells[sum(x >= edge for edge in (.25, .60, .71))].append(text)
+    for x, text in line[:-1] if dated else line:
+        if dated or x < .82:
+            cells[sum(x >= edge for edge in (.25, .60, .71))].append(text)
     code, title, credits, marks = cells
     code = "".join(code)
     hours = "".join(credits)
     grade = _symbol(_logical("".join(marks))) or None
+    if not dated and not (re.fullmatch(r"[0-9O?\ufffd]{9,10}", code) and title and re.fullmatch(r"\d{1,2}", hours) and (marks or in_table)):
+        return None
     if not (title or code) or not (hours or grade):
         return None
     if not (re.search(r"\d", code) or re.fullmatch(r"\d{1,2}", hours) or grade in _GRADES):
@@ -94,7 +95,7 @@ def _course(line):
         unclear.append("hours")
     if grade not in _GRADES:
         unclear.append("grade")
-    return PlanRow(code, _name(title), hours, grade, unclear=tuple(unclear))
+    return PlanRow(code, _name(title), hours, grade, unclear=tuple(unclear)), line[-1][1] if dated else ""
 
 
 def _logical(word):
@@ -189,7 +190,7 @@ def _parse(xml):
     pages = ET.fromstring(xml).findall(".//{*}page")
     if len(pages) > 20:
         raise ValueError("يتجاوز الملف 20 صفحة.")
-    rows = []
+    rows, terms = [], []
     equivalents = set()
     groups, codes, forbidden = [], [], False
     gpa = hours = None
@@ -216,9 +217,10 @@ def _parse(xml):
                 rows.extend(row for row in pair if not forbidden or row.grade or row.in_progress)
                 codes.extend(row.code for row in pair)
                 continue
-            row = _course(line)
-            if row:
-                rows.append(row)
+            found = None if lists_all else _course(line, bool(rows))
+            if found:
+                rows.append(found[0])
+                terms.append(found[1] or max(terms, default=""))
                 continue
             # Only read numbers directly beside their printed total labels.
             labels = [s for _, t in line if (s := _logical(t).strip(":"))]
@@ -231,6 +233,8 @@ def _parse(xml):
                     hours = int(number)
     if not has_text:
         raise NoText("لا يوجد نص في الملف. استخدم قارئ الصور.")
+    if len(terms) == len(rows):  # attempts count from the oldest to the latest, however the plan lists them
+        rows = [row for _, row in sorted(zip(terms, rows), key=lambda pair: pair[0])]
     return PDFPlan(tuple(rows), gpa, hours, tuple(Group(*g[:3], tuple(g[3])) for g in groups if g[3]), lists_all, tuple(sorted(equivalents)))
 
 

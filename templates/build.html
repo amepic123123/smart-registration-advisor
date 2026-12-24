@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_week.html" import week %}
-{% from "_parts.html" import reason, course_table, carry %}
+{% from "_parts.html" import reason, course_table, carry, load %}
 {% block title %}ابنِ جدولي{% endblock %}
 {% block content %}
 {% if step == "ask" or step == "confirm" %}
@@ -12,13 +12,23 @@
   <label>اكتب ما تريده، بالعربية أو الإنجليزية
     <textarea name="text" rows="4" maxlength="1000" required dir="auto" placeholder="بدي 15 ساعة، ما بدي محاضرات الساعة 8، والخميس فاضي إذا بتقدر">{{ text }}</textarea>
   </label>
+  {% if step == "ask" %}<div class="chips" aria-label="أمثلة جاهزة" role="group" hidden>
+    {% for example in ["بدي 15 ساعة", "بدي 12 ساعة", "ما بدي محاضرات الساعة 8", "الخميس فاضي إذا بتقدر"] %}<button type="button" data-fill="{{ example }}">{{ example }}</button>{% endfor %}
+  </div>{% endif %}
   <button class="button">{{ "افهم طلبي من جديد" if step == "confirm" else "افهم طلبي" }}</button>
 </form>
 {% endif %}
+{% if step == "ask" and saved %}
+<section class="panel" id="saved"><h2>جداولك المحفوظة</h2>
+  {% for s in saved %}
+  <p><a href="{{ url_for('advice.saved', schedule_id=s.id) }}">{{ s.hours }} ساعة في {{ s.days | days }}</a><br>{{ {"pending": "بانتظار رد المرشد", "approved": "وافق عليه المرشد", "rejected": "رفضه المرشد"}.get(s.status, "لم ترسله إلى المرشد") }}</p>
+  {% endfor %}
+</section>
+{% endif %}
 {% if step == "results" %}
-<section class="panel"><h1>جداولك</h1>
+<section class="part"><h1>جداولك</h1>
 <p>{{ wanted.hours ~ " ساعة" if wanted.hours else "عدد ساعات نختاره لك" }}{% for r in rows %}، {{ r.text }} ({{ "شرط" if r.kind == "condition" else "تفضيل" }}){% endfor %}</p>
-<details><summary>عدّل طلبك</summary>
+<details class="edit"><summary>عدّل طلبك</summary>
 {% endif %}
 {% if step != "ask" %}
 <form{% if step == "confirm" %} class="panel"{% endif %} method="post" action="{{ url_for('advice.results') }}" id="understood">
@@ -45,36 +55,65 @@
 </form>
 {% endif %}
 {% if step == "results" %}
-</details></section>
-<section class="part">
+</details>
   {% if fewer %}<h2>لا يمكن تسجيل {{ wanted.hours }} ساعة</h2>
   {% elif cards %}<p data-rafeeq="happy">{{ "وجدنا جدولًا واحدًا يناسب طلبك." if cards | length == 1 else "وجدنا جدولين يناسبان طلبك." if cards | length == 2 else "وجدنا 3 جداول تناسب طلبك." }}</p>
   {% else %}<h2>لم نجد جدولًا يحقق طلبك</h2><p role="alert">غيّر شرطًا في الأعلى، أو اجعله تفضيلًا، ثم حدّث الجداول.</p>{% endif %}
   {% for r in result.reasons %}<div class="why">{{ reason(r.text, r.article) }}</div>{% endfor %}
+  {% if can_overload and not overload_mode %}
+  <form method="post" action="{{ url_for('advice.results') }}">
+    {{ carry(wanted, level) }}
+    <input type="hidden" name="overload" value="1">
+    <button class="button">اقترح جدولًا بـ {{ wanted.hours }} ساعة لطلب موافقة المرشد</button>
+  </form>
+  {% endif %}
+  {% if overload_mode %}<p role="alert">هذا الجدول يزيد عن 18 ساعة ويتطلب موافقة المرشد الأكاديمي من اتحاد الطلبة (المادة 4 والمادة 18). بحفظه تشاركه مع المرشد دون اسمك أو رقمك الجامعي.</p>{% endif %}
   {% if g.unlisted | length > g.sure | length and (fewer or not cards) %}<p><a class="button" href="{{ url_for('advice.courses') }}#unlisted">أكّد متطلبات مواد خطتك</a></p>{% endif %}
   {% if fewer %}<p role="alert">البديل {{ cards[0].hours }} ساعة. لن نحفظه إلا إذا وافقت على تغيير طلبك.</p>{% endif %}
 </section>
+{% if span %}
+<form class="hardness" id="hardness" method="post" action="{{ url_for('advice.results') }}#hardness">
+  {{ carry(wanted) }}
+  {% if overload_mode %}<input type="hidden" name="overload" value="1">{% endif %}
+  <label for="level">كم تريد صعوبة جدولك؟ <output>{{ level or cards[0].difficulty }} من 5</output></label>
+  <input type="range" id="level" name="level" min="{{ span[0] }}" max="{{ span[1] }}" step="0.1" value="{{ level or cards[0].difficulty }}">
+  <div class="ends"><span>الأخف {{ span[0] }}</span><span>الأصعب {{ span[1] }}</span></div>
+  <p class="hint">من أخف جدول إلى أصعب جدول تسمح به موادك. القواعد لا تتغير، {{ "وتحت الإنذار مادة صعبة واحدة على الأكثر" if probation else "ومادتان صعبتان على الأكثر" }}.</p>
+  <button class="button quiet">حدّث الجداول</button>
+</form>
+{% elif cards and cards[0].difficulty %}
+<p class="hint">موادك المتاحة بهذه الساعات لا تعطي إلا صعوبة واحدة تقريباً. لجدول أخف، اطلب ساعات أقل.</p>
+{% endif %}
+<div class="tabs">
 {% for card in cards %}
-<section class="part">
-  <h2>{{ "البديل" if fewer else "الجدول" }} {{ loop.index }}: {{ card.hours }} ساعة في {{ card.days }} أيام</h2>
+<section class="part duo" data-tab="{{ "البديل" if fewer else "الجدول" }} {{ loop.index }}">
+  <div><h2>{{ "البديل" if fewer else "الجدول" }} {{ loop.index }}: {{ card.hours }} ساعة في {{ card.days | days }}</h2>
   {{ week(card.lectures) }}
+  </div>
+  <div>
+  {{ load(card) }}
   {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
-  {{ course_table(card) }}
-  <details><summary>لماذا هذا الجدول مسموح؟</summary>
+  <form method="post" action="{{ url_for('advice.save') }}">
+    {{ carry(wanted, level) }}
+    <input type="hidden" name="key" value="{{ card.key }}">
+    <input type="hidden" name="basis" value="{{ g.basis }}">
+    <input type="hidden" name="agreed" value="{{ card.hours }}">
+    {% if overload_mode %}<input type="hidden" name="overload" value="1">{% endif %}
+    <button class="button">{{ "احفظ الجدول وشاركه مع المرشد لطلب الموافقة" if card.hours > 18 else "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
+    {% if card.hours <= 18 %}<button class="button quiet" name="share" value="1">{{ "أوافق على " ~ card.hours ~ " ساعة، احفظ وأرسل إلى المرشد" if fewer else "احفظ وأرسل إلى المرشد" }}</button>
+    <p class="hint">يرى المرشد هذا الجدول فقط، دون اسمك أو رقمك أو علاماتك.</p>{% endif %}
+  </form>
+  <details class="fold"><summary>المواد والشعب والمواعيد ({{ card.rows | length }})</summary>{{ course_table(card) }}</details>
+  <details class="fold"><summary>لماذا هذا الجدول مسموح؟</summary>
     <div class="why">{{ reason("لا يوجد أي تعارض بين المواعيد، ولا بدقيقة واحدة.", 9) }}</div>
-    <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
+    <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("زيادة العبء فوق 18 ساعة وحتى 21 ساعة تتطلب موافقة المرشد الأكاديمي ومعدل 3.0 فأعلى.", 4) if card.hours > 18 else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
     <div class="why">{{ reason("كل متطلب سابق نجحت فيه، أو كُتب تحت الجدول أنه بشرط النجاح أو بتأكيدك.", 6) }}</div>
     <div class="why">{{ reason("كل مادة مطروحة في الجدول الدراسي لهذا الفصل.", 8) }}</div>
     <div class="why">{{ reason("عدد المواد التي درجة صعوبتها 4 أو أكثر ضمن المسموح.", 11) }}</div>
   </details>
-  <form method="post" action="{{ url_for('advice.save') }}">
-    {{ carry(wanted) }}
-    <input type="hidden" name="key" value="{{ card.key }}">
-    <input type="hidden" name="basis" value="{{ g.basis }}">
-    <input type="hidden" name="agreed" value="{{ card.hours }}">
-    <button class="button">{{ "أوافق على " ~ card.hours ~ " ساعة وأحفظ الجدول" if fewer else "احفظ هذا الجدول" }}</button>
-  </form>
+  </div>
 </section>
 {% endfor %}
+</div>
 {% endif %}
 {% endblock %}

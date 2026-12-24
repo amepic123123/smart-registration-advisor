@@ -1,6 +1,9 @@
 """Admin-only pages for uploading the course catalog and term timetable, and looking through them."""
 
+import sqlite3
+
 from flask import Blueprint, render_template, request
+from werkzeug.security import generate_password_hash
 
 from app import get_db
 from auth import admin_required
@@ -41,7 +44,7 @@ def _read_files(uploads):
 def upload():
     db = get_db()
     _, catalog, timetable = _current_dataset(db) or (None, None, None)
-    problems, missing, read = [], None, []
+    problems, missing, read, unknown = [], None, [], []
 
     if request.method == "POST":
         uploads = [f for f in request.files.getlist("files") if f.filename]
@@ -56,9 +59,10 @@ def upload():
         else:
             save_dataset(db, catalog, timetable)
             read = [KINDS[kind][0] for kind in KINDS if kind in found]
+            unknown = sorted({code for c in catalog.values() for code in c.prerequisites + c.corequisites} - set(catalog))
 
     summary = {"courses": len(catalog), "sections": len(timetable)} if catalog and timetable else None
-    return render_template("admin_upload.html", summary=summary, read=read, missing=missing, problems=problems)
+    return render_template("admin_upload.html", summary=summary, read=read, missing=missing, problems=problems, unknown=unknown)
 
 
 @admin_bp.get("/admin/courses")
@@ -72,3 +76,30 @@ def courses():
     extra = {s.course_code: s for s in reversed(timetable) if s.course_code not in catalog}
     return render_template("admin_courses.html", catalog=catalog, sections=sections,
                            extra=sorted(extra.values(), key=lambda s: s.course_code))
+
+
+@admin_bp.route("/admin/advisors", methods=["GET", "POST"])
+@admin_required
+def advisors():
+    db = get_db()
+    error = None
+    created = None
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if not (username and password.strip()):
+            error = "يرجى تعبئة اسم المستخدم وكلمة المرور."
+        else:
+            try:
+                with db:
+                    db.execute(
+                        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'advisor')",
+                        (username, generate_password_hash(password)),
+                    )
+                created = username
+            except sqlite3.IntegrityError:
+                # Generic message: never reveal whether the username belongs to a student.
+                error = "تعذّر إنشاء الحساب. جرّب اسم مستخدم آخر."
+    # Lists advisor usernames only — never queries students, plans, schedules, or reviews.
+    rows = db.execute("SELECT username FROM users WHERE role = 'advisor' ORDER BY username").fetchall()
+    return render_template("admin_advisors.html", advisors=[r["username"] for r in rows], error=error, created=created)

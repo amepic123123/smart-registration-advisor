@@ -13,7 +13,8 @@ from gpa import PROBATION_GPA, UNIVERSITY_POINTS, VALID_GRADES, scale_for, stand
 from models import Group, PlanRow
 from ocr_reader import TableNotFound, read_image
 from pdf_reader import NoText, PDFPlan, _LIMIT, read_pdf
-from plan_matcher import apply_answers, match, use_known_numbers
+from plan_matcher import apply_answers, match, trust_marks, use_known_numbers
+from rules import OVERLOAD_HOURS
 from store import current_dataset, load_plan, save_plan
 from tree_reader import (
     UNI_COMPULSORY_GROUP,
@@ -106,7 +107,7 @@ def upload():
         else:
             listed = {row.code for row in plan.rows}.union(*plan.equivalents)
             plan = use_known_numbers(plan, _with_it_majors(catalog, listed), {s.course_code for s in timetable})
-            key = save_plan(db, student, key, plan)
+            key = save_plan(db, student, key, trust_marks(plan))
             return redirect(url_for("plans.review", plan_id=key))
     return render_template("plan.html", available=bool(dataset), latest=latest, error=error), 400 if error else 200
 
@@ -230,6 +231,10 @@ def _apply_tree_inputs(plan, rows, catalog):
     return replace(plan, rows=tuple(cleaned), groups=tuple(groups), uni_answered=uni_answered, student_gpa=student_gpa)
 
 
+def _studying(plan):
+    return sum(row.hours or 0 for row in plan.rows if row.in_progress)
+
+
 def _known(plan, catalog):
     # Unknown grades have no numeric value until the student supplies one.
     return [r for r in plan.rows if r.grade in VALID_GRADES and (r.hours is not None or r.code in catalog)]
@@ -259,6 +264,8 @@ def review(plan_id):
     totals, mismatch = _totals(plan, catalog)
     error = None
     if request.method == "POST":
+        if confirmed and request.form.get("action") == "edit":  # a corrected copy: the confirmed plan stays in use until the copy is confirmed
+            return redirect(url_for("plans.review", plan_id=save_plan(db, student, dataset_id, trust_marks(plan))))
         if confirmed:
             abort(409)
         if request.form.get("action") not in ("save", "confirm"):
@@ -278,6 +285,8 @@ def review(plan_id):
                 error = "أجب عن الأسئلة المتبقية قبل تأكيد الخطة."
             elif confirm and plan.is_tree and not plan.uni_answered:
                 error = "يرجى إدخال ما أنجزته من متطلبات الجامعة (إجباري واختياري) وتأكيده قبل اعتماد الخطة."
+            elif confirm and _studying(plan) > OVERLOAD_HOURS:
+                error = "راجع المواد التي تدرسها الآن قبل تأكيد الخطة."
             elif confirm and (previous.gpa, previous.completed_hours) != (totals.gpa, totals.completed_hours):
                 error = "تغيّرت النتائج بعد التعديل. راجعها ثم أكّد خطتك."
             elif confirm and mismatch and request.form.get("accept_difference") != "yes":
@@ -295,6 +304,7 @@ def review(plan_id):
     return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside,
                            asked={(q.row_index, q.field) for q in questions},
                            totals=totals, mismatch=mismatch,
+                           studying=_studying(plan), most=OVERLOAD_HOURS,
                            uni_codes=uni_codes,
                            uni_comp_extra=_tree_extra_hours(plan, UNI_COMP_PREFIX),
                            uni_elec_extra=_tree_extra_hours(plan, UNI_ELEC_PREFIX),

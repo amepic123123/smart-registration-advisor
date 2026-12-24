@@ -19,7 +19,11 @@ def csrf_token():
 
 
 def _start(user):
-    return redirect(url_for("plans.upload" if user["role"] == "student" else "home"))
+    if user["role"] == "student":
+        return redirect(url_for("plans.upload"))
+    if user["role"] == "advisor":
+        return redirect(url_for("advisor.inbox"))
+    return redirect(url_for("home"))
 
 
 @auth.before_app_request
@@ -60,6 +64,7 @@ def _require(role):
 
 student_required = _require("student")
 admin_required = _require("admin")
+advisor_required = _require("advisor")
 
 
 def student_row(table, row_id):
@@ -144,3 +149,21 @@ def create_admin(username, password):
     except sqlite3.IntegrityError:
         raise click.ClickException("Account could not be created.") from None
     click.echo("Admin created.")
+
+
+@auth.cli.command("create-advisor")
+@click.argument("username")
+@click.password_option()
+def create_advisor(username, password):
+    if not username.strip() or not password.strip():
+        raise click.ClickException("Username and password are required.")
+    db = get_db()
+    try:
+        with db:
+            db.execute(
+                "INSERT INTO users (username, password_hash, role) VALUES (?, ?, 'advisor')",
+                (username.strip(), generate_password_hash(password)),
+            )
+    except sqlite3.IntegrityError:
+        raise click.ClickException("Account could not be created.") from None
+    click.echo("Advisor created.")

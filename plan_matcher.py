@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
 from models import Course, PlanRow
-from rules import GRADES
+from rules import GRADES, passed
 
 _MARKS = GRADES + ("W", "I", "P")
 _EMPTY = "بلا علامة"
@@ -110,6 +110,13 @@ def use_known_numbers(plan, catalog, offered):
     others, renamed, rows = {}, {}, []
     for printed, other in plan.equivalents:
         others.setdefault(printed, []).append(other)
+    # The pairs show how a whole series was renumbered: 151001250 to 1910011250 also explains 151001431.
+    series = sorted({(a[:-3], b[:-3]) for a, b in plan.equivalents if a[-3:] == b[-3:]})
+    for row in plan.rows:
+        if row.code not in catalog and row.code not in others:
+            others[row.code] = [n for old, new in series if row.code[:-3] == old and (n := new + row.code[-3:]) in catalog
+                                and catalog[n].hours == row.hours
+                                and any(len(w) > 3 for w in _words(row.name) & _words(catalog[n].name))]
     for row in plan.rows:
         numbers = (row.code, *others.get(row.code, ()))
         known = [n for n in numbers if n in catalog]
@@ -120,6 +127,13 @@ def use_known_numbers(plan, catalog, offered):
         rows.append(row)
     groups = tuple(replace(g, codes=tuple(renamed.get(c, c) for c in g.codes)) for g in plan.groups)
     return replace(plan, rows=tuple(rows), groups=groups)
+
+
+def trust_marks(plan):
+    """A PDF with two majors lists a course twice: passed in one, "studying now" in the other. The pass is the truth."""
+    done = {row.code for row in plan.rows if row.grade in (*GRADES, "P") and passed(row.grade) and not row.in_progress and not row.unclear}
+    return replace(plan, rows=tuple(replace(row, in_progress=False) if row.in_progress and row.grade is None and row.code in done
+                                    else row for row in plan.rows))
 
 
 def match(rows, catalog) -> tuple[Match, ...]:

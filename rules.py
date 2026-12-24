@@ -65,7 +65,8 @@ def hour_limit(standing, advisor_approved=False):
 def credit_hours(sections, standing, catalog, advisor_approved, **_):
     hours, limit = sum(catalog[s.course_code].hours for s in sections), hour_limit(standing, advisor_approved)
     codes = tuple(s.course_code for s in sections)
-    graduating = standing.hours_to_graduate is not None and hours >= standing.hours_to_graduate  # article 3
+    new = sum(catalog[s.course_code].hours for s in sections if not passed(standing.grades.get(s.course_code)))  # a retake adds no hours
+    graduating = standing.hours_to_graduate is not None and new >= standing.hours_to_graduate  # article 3
     if hours < MIN_HOURS and not graduating:
         yield Violation("R4", 3, codes, f"مجموع الساعات {hours} أقل من الحد الأدنى {MIN_HOURS}")
     if hours > limit:

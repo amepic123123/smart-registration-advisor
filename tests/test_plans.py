@@ -13,7 +13,7 @@ from importer import load_catalog, load_timetable
 from models import PlanRow, Request
 from ocr_reader import TableNotFound
 from pdf_reader import NoText, PDFPlan, read_pdf
-from plan_matcher import match
+from plan_matcher import match, trust_marks
 from plans import _totals
 from solver import build
 from store import current_dataset, load_plan, save_dataset
@@ -51,6 +51,27 @@ class PlanTests(unittest.TestCase):
             response = self.upload()
         self.assertEqual(response.status_code, 302)
         return response.location
+
+    def test_a_course_the_student_is_not_studying(self):
+        now = [PlanRow(f"99000020{i}", f"مادة {i}", 3, None, True) for i in range(8)]
+        # Passed in one major and "studying" in the other: the pass wins. A fail with a new attempt stays as it is.
+        path = self.draft(PDFPlan((ROW, replace(ROW, grade=None, in_progress=True), *now), 3.0, 3))
+        page = self.client.get(path).text
+        self.assertIn("24 ساعة", page)
+        self.assertNotIn('name="row-1-in_progress" value="1" checked', page)
+        self.assertIn("راجع المواد التي تدرسها الآن", self.post(path, action="confirm").text)
+        self.assertEqual(self.post(path, action="confirm", **{f"row-{i}-in_progress": "0" for i in range(2, 10)}).status_code, 302)
+        self.assertNotIn("24 ساعة", self.client.get(path).text)
+        # A confirmed plan is corrected through a copy, by its owner only.
+        for user in (2, 3):
+            self.login(user)
+            self.assertEqual(self.post(path, action="edit").status_code, 404)
+        self.login(1)
+        copy = self.post(path, action="edit").location
+        self.assertNotEqual(copy, path)
+        self.assertIn("تأكيد خطتي", self.client.get(copy).text)
+        failed = trust_marks(PDFPlan((replace(ROW, grade="F"), replace(ROW, grade=None, in_progress=True)), 3.0, 3))
+        self.assertTrue(failed.rows[1].in_progress)
 
     def test_dataset_round_trip_and_bad_shape(self):
         with self.app.app_context(), get_db() as db:
