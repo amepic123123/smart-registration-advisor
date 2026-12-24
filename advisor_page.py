@@ -30,6 +30,9 @@ def _shared_review(review_id):
 @student_required
 def share(schedule_id):
     schedule = student_row("schedules", schedule_id)
+    latest = get_db().execute("SELECT max(id) FROM plans WHERE student_id = ? AND confirmed = 1", (g.user["id"],)).fetchone()[0]
+    if schedule["plan_id"] != latest:
+        abort(409)  # built on an older plan, so its GPA condition may no longer hold
     card = json.loads(schedule["data"])
     hours = int(card["hours"])
     overload = 1 if hours > MAX_HOURS else 0

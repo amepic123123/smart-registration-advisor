@@ -83,6 +83,31 @@ class AdvisorReviewTests(unittest.TestCase):
         self.assertNotIn('href="/admin/upload"', inbox.text)
         self.assertNotIn('href="/plan"', inbox.text)
 
+    def test_save_and_send_in_one_tap_and_the_saved_list(self):
+        self.setup_plan(student_id=1, grade="B", printed_gpa=3.0)
+        self.as_user(1)
+        page = self.post("/schedule/results", hours="15").text
+        self.assertIn("احفظ وأرسل إلى المرشد", page)
+        form = page.split('action="/schedules"')[1].split("</form>")[0]
+        shown = dict(re.findall(r'name="(hours|key|basis|agreed)" value="([^"]*)"', form))
+        self.post("/schedules", **shown)
+        self.post("/schedules", share="1", **shown)
+        with self.app.app_context():
+            self.assertEqual([tuple(r) for r in get_db().execute("SELECT schedule_id, overload, status FROM reviews")], [(2, 0, "pending")])
+        mine = self.client.get("/schedule").text
+        self.assertIn('href="/schedules/1"', mine)
+        self.assertIn("لم ترسله إلى المرشد", mine)
+        self.assertIn("بانتظار رد المرشد", mine)
+        self.setup_plan(student_id=1, grade="D", printed_gpa=1.0)  # a new plan withdraws what was sent
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM reviews").fetchone()[0], 0)
+        self.assertEqual(self.post("/schedules/2/share").status_code, 409)
+        self.setup_plan(student_id=2, grade="B", printed_gpa=3.0)
+        self.as_user(2)
+        self.assertNotIn("/schedules/", self.client.get("/schedule").text)  # another student's schedules never show
+        self.as_user(3)
+        self.assertEqual(self.client.get("/schedule").status_code, 404)
+
     def test_unshared_schedule_stays_private_and_optional_under_18_hours(self):
         self.setup_plan(student_id=1, grade="B", printed_gpa=3.0)
         self.as_user(1)

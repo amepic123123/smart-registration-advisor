@@ -1,6 +1,40 @@
 {% extends "base.html" %}
 {% block title %}مراجعة خطتي{% endblock %}
 {% block content %}
+{% macro course(i, row) %}
+<tr id="course-{{ i }}">
+  <th scope="row">{{ i+1 }}. {{ row.name }}<br><bdi>{{ row.code }}</bdi>
+    {% if not confirmed %}
+    <details>
+      <summary>تعديل</summary>
+      {% for field, label in [('code','رقم المادة'), ('name','اسم المادة'), ('hours','الساعات'), ('grade','العلامة'), ('in_progress','تدرسها الآن')] %}
+        {% set key = 'row-' ~ i ~ '-' ~ field %}
+        {% if (i, field) in asked %}
+          <p><a href="#answer-{{ i }}-{{ field }}">{{ label }} في الأسئلة</a></p>
+        {% elif field == 'grade' %}
+          <label>{{ label }}
+            <select name="{{ key }}">
+              <option value="">بلا علامة</option>
+              {% for mark in grades %}<option {% if mark == row.grade %}selected{% endif %}>{{ mark }}</option>{% endfor %}
+            </select>
+          </label>
+        {% elif field == 'in_progress' %}
+          <label>{{ label }}
+            <select name="{{ key }}"><option value="0">لا</option><option value="1" {% if row.in_progress %}selected{% endif %}>نعم</option></select>
+          </label>
+        {% else %}
+          <label>{{ label }}<input name="{{ key }}" dir="auto" maxlength="200" value="{{ row[field] }}"></label>
+        {% endif %}
+      {% endfor %}
+    </details>
+    {% endif %}
+  </th>
+  <td>{{ row.hours if row.hours is not none else '—' }}</td>
+  <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
+</tr>
+{% endmacro %}
+{% set now, taken, later = [], [], [] %}
+{% for row in plan.rows %}{% set _ = (now if row.in_progress else taken if row.grade else later).append(loop.index0) %}{% endfor %}
 <form class="plan" method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="part">
@@ -10,6 +44,7 @@
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </section>
+  <div class="duo"><div>
   {% if questions %}
   <section class="part">
     <h2>أسئلة للمراجعة ({{ questions|length }})</h2>
@@ -41,76 +76,19 @@
   </section>
   {% endif %}
   <section class="part">
-    <h2>المواد ({{ plan.rows|length }})</h2>
-    {% if outside %}<p>في خطتك {{ outside }} من المواد التي درستها أو تدرسها ليست في دليل المواد. نحسب ساعاتها وعلاماتها كما هي، ولا نقترحها عليك.</p>{% endif %}
-    {% if not confirmed %}<p>افتح «تعديل» لتصحيح أي صف. حافظ على ترتيب المحاولات من الأقدم إلى الأحدث.</p>{% endif %}
-    <table class="courses">
-      <thead><tr><th scope="col">المادة</th><th scope="col">الساعات</th><th scope="col">العلامة</th></tr></thead>
-      <tbody>
-      {% for row in plan.rows %}
-        {% set i = loop.index0 %}
-        <tr id="course-{{ i }}">
-          <th scope="row">{{ i+1 }}. {{ row.name }}<br><bdi>{{ row.code }}</bdi>
-            {% if not confirmed %}
-            <details>
-              <summary>تعديل</summary>
-              {% for field, label in [('code','رقم المادة'), ('name','اسم المادة'), ('hours','الساعات'), ('grade','العلامة'), ('in_progress','تدرسها الآن')] %}
-                {% set key = 'row-' ~ i ~ '-' ~ field %}
-                {% if (i, field) in asked %}
-                  <p><a href="#answer-{{ i }}-{{ field }}">{{ label }} في الأسئلة</a></p>
-                {% elif field == 'grade' %}
-                  <label>{{ label }}
-                    <select name="{{ key }}">
-                      <option value="">بلا علامة</option>
-                      {% for mark in grades %}<option {% if mark == row.grade %}selected{% endif %}>{{ mark }}</option>{% endfor %}
-                    </select>
-                  </label>
-                {% elif field == 'in_progress' %}
-                  <label>{{ label }}
-                    <select name="{{ key }}"><option value="0">لا</option><option value="1" {% if row.in_progress %}selected{% endif %}>نعم</option></select>
-                  </label>
-                {% else %}
-                  <label>{{ label }}<input name="{{ key }}" dir="auto" maxlength="200" value="{{ row[field] }}"></label>
-                {% endif %}
-              {% endfor %}
-            </details>
-            {% endif %}
-          </th>
-          <td>{{ row.hours if row.hours is not none else '—' }}</td>
-          <td><bdi>{{ row.grade or '—' }}</bdi>{% if row.in_progress %}<br>تدرسها الآن{% endif %}</td>
-        </tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  {% if plan.groups %}
-  <section class="part">
-    <h2>أقسام خطتك</h2>
-    <p>القسم المكتمل لا نقترح منه مواد جديدة.</p>
-    <table class="totals">
-      <thead><tr><th scope="col">القسم</th><th scope="col">المنجز</th><th scope="col">المطلوب</th></tr></thead>
-      <tbody>{% for group in plan.groups %}
-        <tr><th scope="row">{{ group.name }}{% if group.completed >= group.hours %}<br>مكتمل{% endif %}</th><td>{{ group.completed }}</td><td>{{ group.hours }}</td></tr>
-      {% endfor %}</tbody>
-    </table>
-  </section>
-  {% endif %}
-  <section class="part">
     <h2>المعدل والساعات المنجزة</h2>
     {% if questions %}<p>الحساب مبدئي إلى أن تكتمل المراجعة.</p>{% endif %}
-    <table class="totals">
-      <thead><tr><th scope="col">المصدر</th><th scope="col">المعدل</th><th scope="col">الساعات</th></tr></thead>
-      <tbody>
-        <tr><th scope="row">حسابنا</th><td>{{ '%.2f'|format(totals.gpa) if totals.gpa is not none else '—' }}</td><td>{{ totals.completed_hours }}</td></tr>
-        <tr><th scope="row">الخطة</th><td>{{ plan.printed_gpa if plan.printed_gpa is not none else '—' }}</td><td>{{ plan.printed_hours if plan.printed_hours is not none else '—' }}</td></tr>
-      </tbody>
-    </table>
+    <dl class="facts">
+      <div><dt>المعدل</dt><dd>{{ '%.2f'|format(totals.gpa) if totals.gpa is not none else '—' }}</dd><dd>في الخطة {{ plan.printed_gpa if plan.printed_gpa is not none else '—' }}</dd></div>
+      <div><dt>الساعات المنجزة</dt><dd>{{ totals.completed_hours }}</dd><dd>في الخطة {{ plan.printed_hours if plan.printed_hours is not none else '—' }}</dd></div>
+      <div><dt>تدرسها الآن</dt><dd>{{ now | length }}</dd><dd>مواد</dd></div>
+    </dl>
     {% if university_scale %}<p>حسبنا المعدل بسلم الجامعة الهاشمية (A+ = 4، A = 3.75، A- = 3.5)، لأنه يعطي المعدل المطبوع في خطتك تمامًا.</p>{% endif %}
     {% if confirmed and mismatch %}
       <p>راجعت الفرق بين الحساب والخطة المطبوعة وأكّدت استخدام الحساب الجديد.</p>
     {% endif %}
     {% if not confirmed %}
-      <button name="action" value="save" class="button recalc" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
+      <button name="action" value="save" class="button quiet" formnovalidate>حفظ التعديلات وإعادة الحساب</button>
       {% if mismatch %}
         <p role="alert">تختلف النتيجة عن الخطة المطبوعة. راجع العلامات والساعات، خصوصًا المواد المعادة.</p>
         <p>نحسب المعدل بسلم الدليل: A = 4.0 وA- = 3.7 (المادة 15)، وA+ نحسبها 4.0 أيضًا. جرّبنا سلم الجامعة الهاشمية أيضًا ولم يعطِ المعدل المطبوع.</p>
@@ -119,5 +97,31 @@
       <button class="button" name="action" value="confirm">تأكيد خطتي</button>
     {% endif %}
   </section>
+  </div>
+  <div><div class="tabs">
+  {% if plan.groups %}
+  <section class="part" data-tab="أقسام خطتك">
+    <h2 class="tabname">أقسام خطتك</h2>
+    <p>القسم المكتمل لا نقترح منه مواد جديدة.</p>
+    {% for group in plan.groups %}
+    <div class="bar"><span>{{ group.name }}</span><span>{{ "مكتمل" if group.completed >= group.hours else group.completed ~ " من " ~ group.hours }}</span>
+      <progress max="{{ group.hours or 1 }}" value="{{ [group.completed, group.hours or 1] | min }}">{{ group.completed }} من {{ group.hours }}</progress></div>
+    {% endfor %}
+  </section>
+  {% endif %}
+  {% for title, items in [("تدرسها الآن", now), ("درستها", taken), ("لم تأخذها بعد", later)] if items %}
+  <section class="part" data-tab="{{ title }} ({{ items | length }})">
+    <h2 class="tabname">{{ title }}</h2>
+    <div class="scroll" tabindex="0"><table class="courses">
+      <thead><tr><th scope="col">المادة</th><th scope="col">الساعات</th><th scope="col">العلامة</th></tr></thead>
+      <tbody>{% for i in items %}{{ course(i, plan.rows[i]) }}{% endfor %}</tbody>
+    </table></div>
+  </section>
+  {% endfor %}
+  </div>
+  {% if outside %}<p class="hint">في خطتك {{ outside }} من المواد التي درستها أو تدرسها ليست في دليل المواد. نحسب ساعاتها وعلاماتها كما هي، ولا نقترحها عليك.</p>{% endif %}
+  {% if not confirmed %}<p class="hint">لا تحتاج إلى مراجعة كل مادة. لتصحيح مادة افتح «تعديل» ثم احفظ التعديلات.</p>{% endif %}
+  </div>
+  </div>
 </form>
 {% endblock %}
