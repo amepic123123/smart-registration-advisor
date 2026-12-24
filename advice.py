@@ -17,7 +17,7 @@ from importer import load_catalog
 from models import DAYS, WISH_TYPES, Course, PlanRow, online_days, request_from_json
 from request_parser import parse_plain
 from rules import MAX_HOURS, OVERLOAD_GPA, OVERLOAD_HOURS, can_repeat, finished_group, on_probation, outside_major, passed
-from solver import build, describe, find_courses, section_times
+from solver import build, describe, difficulty, find_courses, section_times
 from store import current_dataset, load_plan
 from what_if import delays
 
@@ -53,6 +53,11 @@ def source(article, about=""):
 @advice.app_template_filter()
 def days(n):
     return {1: "يوم واحد", 2: "يومين"}.get(n, f"{n} أيام")
+
+
+@advice.app_template_filter()
+def load_name(value):
+    return "خفيف" if value < 2.5 else "متوسط" if value < 3.3 else "صعب"
 
 
 def _named(text, catalog):
@@ -210,8 +215,9 @@ def _card(schedule, catalog):
             lectures.append({"id": s.course_code, "name": name, "day": DAYS.index(m.day), "start": m.start, "end": m.end,
                              "online": m.day in online_days(s)})
         rows.append({"code": s.course_code, "name": name, "section": s.number, "hours": catalog[s.course_code].hours, "room": s.room,
-                     "times": section_times(s)})
-    return {"hours": schedule.hours, "days": len({x["day"] for x in lectures}), "lectures": lectures, "rows": rows, "notes": list(schedule.notes),
+                     "times": section_times(s), "difficulty": catalog[s.course_code].difficulty})
+    hard = difficulty([s.course_code for s in schedule.sections], catalog)
+    return {"difficulty": hard and round(hard, 1), "hours": schedule.hours, "days": len({x["day"] for x in lectures}), "lectures": lectures, "rows": rows, "notes": list(schedule.notes),
             "key": "|".join(f"{s.course_code}:{s.number}" for s in schedule.sections)}
 
 
@@ -225,10 +231,29 @@ def _can_overload(wanted, status):
     )
 
 
+def _level():
+    """The difficulty the student chose on the meter, or None."""
+    text = request.form.get("level", "")
+    if text and not re.fullmatch(r"[1-4](\.[0-9])?|5(\.0)?", text):
+        abort(400)
+    return float(text) if text else None
+
+
+def _range(wanted, student, advisor_approved):
+    """(lightest, hardest) average difficulty this student's own courses allow for this request, or None."""
+    catalog, timetable, status = student
+    allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
+    ends = [build(wanted, status, catalog, timetable, allowed, advisor_approved, level).schedules[:1] for level in (1, 5)]
+    found = [difficulty([s.course_code for s in end[0].sections], catalog) for end in ends if end]
+    if len(found) < 2 or None in found or round(found[0], 1) >= round(found[1], 1):
+        return None
+    return round(found[0], 1), round(found[1], 1)
+
+
 def _results(wanted, student, advisor_approved=False):
     catalog, timetable, status = student
     allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
-    result = build(wanted, status, catalog, timetable, allowed, advisor_approved=advisor_approved)
+    result = build(wanted, status, catalog, timetable, allowed, advisor_approved=advisor_approved, level=_level())
     waiting = [c.name for code, c in g.unlisted.items() if code not in g.sure]
     if waiting and (not result.schedules or result.schedules[0].hours < (wanted.hours or 0)):
         result = replace(result, reasons=(*result.reasons, Reason(
@@ -269,7 +294,8 @@ def results():
     result, cards = _results(wanted, student, advisor_approved=overload_mode)
     return render_template("build.html", step="results", wanted=wanted, rows=_wish_rows(wanted, student[0]), result=result, cards=cards,
                            fewer=bool(cards and wanted.hours and cards[0]["hours"] != wanted.hours), probation=on_probation(student[2]),
-                           can_overload=can_overload, overload_mode=overload_mode)
+                           can_overload=can_overload, overload_mode=overload_mode, level=_level(),
+                           span=_range(wanted, student, overload_mode) if cards else None)
 
 
 @advice.post("/schedules")

@@ -11,17 +11,24 @@
   <thead><tr><th scope="col">المادة</th><th scope="col">الموعد</th></tr></thead>
   <tbody>
     {% for r in card.rows %}
-    <tr><th scope="row"><b>{{ r.name }}</b><br>{{ r.code }}، شعبة {{ r.section }}، {{ r.hours }} ساعات</th>
+    <tr><th scope="row"><b>{{ r.name }}</b><br>{{ r.code }}، شعبة {{ r.section }}، {{ r.hours }} ساعات{% if r.difficulty %}، صعوبتها {{ r.difficulty }} من 5{% endif %}</th>
       <td>{% for t in r.times %}{{ t }}<br>{% else %}بلا موعد محدد<br>{% endfor %}{{ r.room }}</td></tr>
     {% endfor %}
   </tbody>
 </table>
 {% endmacro %}
 
+{# How hard a schedule is, from the catalog's difficulty of each course. #}
+{% macro load(card) %}
+{% if card.difficulty %}<div class="load"><span>صعوبة الجدول: <b>{{ card.difficulty | load_name }}</b></span><span>{{ card.difficulty }} من 5</span>
+<meter min="0" max="5" value="{{ card.difficulty }}">{{ card.difficulty }} من 5</meter></div>{% endif %}
+{% endmacro %}
+
 {# The request the student confirmed, carried to the next step. #}
-{% macro carry(wanted) %}
+{% macro carry(wanted, level=None) %}
 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="hours" value="{{ wanted.hours or '' }}">
+{% if level %}<input type="hidden" name="level" value="{{ level }}">{% endif %}
 {% for kind, wishes in [("condition", wanted.conditions), ("preference", wanted.preferences)] %}{% for w in wishes %}
 <input type="hidden" name="type" value="{{ w.type }}"><input type="hidden" name="value" value="{{ w.value }}"><input type="hidden" name="kind" value="{{ kind }}">
 {% endfor %}{% endfor %}

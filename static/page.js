@@ -51,5 +51,17 @@ document.querySelectorAll('[data-fill]').forEach(chip => {
   chip.parentElement.hidden = false;
   chip.onclick = () => { const box = $('textarea'); box.value += (box.value.trim() ? '، ' : '') + chip.dataset.fill; chip.disabled = true; };
 });
+const none = $('[data-untick]');
+if (none) {
+  none.hidden = false;
+  none.onclick = () => document.querySelectorAll('.studying input').forEach(box => { box.checked = false; });
+}
+// The difficulty meter rebuilds the schedules as soon as the student lets go of it.
+const level = $('#level');
+if (level) {
+  level.form.querySelector('button').hidden = true;
+  level.oninput = () => { level.form.querySelector('output').textContent = level.value + ' من 5'; };
+  level.onchange = () => level.form.requestSubmit();
+}
 addEventListener('pageshow', e => { sent = 0; $('[aria-busy]')?.removeAttribute('aria-busy'); if (e.persisted) rafeeq.calm(); });
 }

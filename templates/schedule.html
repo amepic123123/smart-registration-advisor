@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_week.html" import week %}
-{% from "_parts.html" import course_table, reason %}
+{% from "_parts.html" import course_table, load, reason %}
 {% block title %}جدولي المحفوظ{% endblock %}
 {% block content %}
 <section class="part">
@@ -23,6 +23,7 @@
   {{ week(card.lectures) }}
   {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
   </div><div>
+  {{ load(card) }}
   <h2>مراجعة المرشد الأكاديمي من اتحاد الطلبة</h2>
   {% if card.hours > max_hours %}
   <div class="why">{{ reason("تلزم موافقة المرشد الأكاديمي لأن العبء الدراسي يزيد عن 18 ساعة معتمدة.", 18) }}</div>

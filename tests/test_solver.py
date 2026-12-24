@@ -6,7 +6,7 @@ from itertools import product
 
 from models import Course, Meeting, Request, Section, Standing, Wish, online_days
 from rules import check
-from solver import _breaks, build, find_courses, section_times
+from solver import _breaks, build, difficulty, find_courses, section_times
 
 DAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday")
 
@@ -166,6 +166,17 @@ class SolverTest(unittest.TestCase):
         self.assertEqual(find_courses("t4", CATALOG), ("T4",))
         self.assertEqual(find_courses("بيانات", CATALOG), ("T2", "T3"))
         self.assertEqual(find_courses("؟", CATALOG), ())
+
+
+    def test_the_chosen_difficulty_orders_the_schedules_and_breaks_no_rule(self):
+        def first(level):
+            return difficulty([s.course_code for s in self.ask(Request(12), level=level).schedules[0].sections], CATALOG)
+        self.assertLess(first(1), first(5))
+        self.assertEqual(self.ask(Request(12), level=5), self.ask(Request(12), level=5))
+        hard = replace(NEW, gpa=1.8, on_probation=True)
+        for schedule in self.ask(Request(12), hard, level=5).schedules:
+            self.assertLessEqual(sum(CATALOG[s.course_code].difficulty >= 4 for s in schedule.sections), 1)
+        self.assertIsNone(difficulty(["X"], {"X": Course("X", "بلا صعوبة", 3, None)}))
 
 
 if __name__ == "__main__":

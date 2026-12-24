@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
 from models import Course, PlanRow
-from rules import GRADES
+from rules import GRADES, passed
 
 _MARKS = GRADES + ("W", "I", "P")
 _EMPTY = "بلا علامة"
@@ -127,6 +127,13 @@ def use_known_numbers(plan, catalog, offered):
         rows.append(row)
     groups = tuple(replace(g, codes=tuple(renamed.get(c, c) for c in g.codes)) for g in plan.groups)
     return replace(plan, rows=tuple(rows), groups=groups)
+
+
+def trust_marks(plan):
+    """A PDF with two majors lists a course twice: passed in one, "studying now" in the other. The pass is the truth."""
+    done = {row.code for row in plan.rows if row.grade in (*GRADES, "P") and passed(row.grade) and not row.in_progress and not row.unclear}
+    return replace(plan, rows=tuple(replace(row, in_progress=False) if row.in_progress and row.grade is None and row.code in done
+                                    else row for row in plan.rows))
 
 
 def match(rows, catalog) -> tuple[Match, ...]:
