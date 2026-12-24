@@ -6,6 +6,7 @@
 {% if step == "ask" or step == "confirm" %}
 <form class="panel" method="post" action="{{ url_for('advice.schedule') }}">
   <h1>ابنِ جدولي</h1>
+  {% if g.unlisted and not g.sure %}<p>في خطتك {{ g.unlisted | length }} من المواد المطروحة لا يذكر الدليل متطلباتها. <a href="{{ url_for('advice.courses') }}#unlisted">أكّد ما أنهيت متطلباته</a> لنضيفها إلى جداولك.</p>{% endif %}
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>اكتب ما تريده، بالعربية أو الإنجليزية
@@ -50,6 +51,7 @@
   {% elif cards %}<p data-rafeeq="happy">{{ "وجدنا جدولًا واحدًا يناسب طلبك." if cards | length == 1 else "وجدنا جدولين يناسبان طلبك." if cards | length == 2 else "وجدنا 3 جداول تناسب طلبك." }}</p>
   {% else %}<h2>لم نجد جدولًا يحقق طلبك</h2><p role="alert">غيّر شرطًا في الأعلى، أو اجعله تفضيلًا، ثم حدّث الجداول.</p>{% endif %}
   {% for r in result.reasons %}<div class="why">{{ reason(r.text, r.article) }}</div>{% endfor %}
+  {% if g.unlisted | length > g.sure | length and (fewer or not cards) %}<p><a class="button" href="{{ url_for('advice.courses') }}#unlisted">أكّد متطلبات مواد خطتك</a></p>{% endif %}
   {% if fewer %}<p role="alert">البديل {{ cards[0].hours }} ساعة. لن نحفظه إلا إذا وافقت على تغيير طلبك.</p>{% endif %}
 </section>
 {% for card in cards %}
@@ -61,7 +63,7 @@
   <details><summary>لماذا هذا الجدول مسموح؟</summary>
     <div class="why">{{ reason("لا يوجد أي تعارض بين المواعيد، ولا بدقيقة واحدة.", 9) }}</div>
     <div class="why">{{ reason("الحد الأعلى 12 ساعة معتمدة تحت الإنذار الأكاديمي.", 5) if probation else reason("عدد الساعات ضمن الحد الأعلى وهو 18 ساعة معتمدة.", 4) }}</div>
-    <div class="why">{{ reason("كل متطلب سابق نجحت فيه، أو كُتب تحت الجدول أنه بشرط النجاح.", 6) }}</div>
+    <div class="why">{{ reason("كل متطلب سابق نجحت فيه، أو كُتب تحت الجدول أنه بشرط النجاح أو بتأكيدك.", 6) }}</div>
     <div class="why">{{ reason("كل مادة مطروحة في الجدول الدراسي لهذا الفصل.", 8) }}</div>
     <div class="why">{{ reason("عدد المواد التي درجة صعوبتها 4 أو أكثر ضمن المسموح.", 11) }}</div>
   </details>

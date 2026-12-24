@@ -12,7 +12,7 @@ from auth import student_required, student_row
 from eligibility import Reason, decide
 from gpa import GRADUATION_HOURS, standing
 from guide import load_guide
-from models import DAYS, WISH_TYPES, PlanRow, request_from_json
+from models import DAYS, WISH_TYPES, Course, PlanRow, request_from_json
 from request_parser import parse_plain
 from rules import can_repeat, finished_group, on_probation, outside_major, passed
 from solver import build, describe, find_courses, section_times
@@ -50,15 +50,23 @@ def _student():
     g.plan_id = db.execute("SELECT max(id) FROM plans WHERE student_id = ? AND confirmed = 1", (g.user["id"],)).fetchone()[0]
     g.basis = f"{g.plan_id}-{dataset}"  # what the page was built from, checked again before saving
     major = frozenset(r.code for r in plan.rows) if plan.lists_all else None
-    return catalog, timetable, replace(standing(plan.rows, catalog, GRADUATION_HOURS), groups=plan.groups, major=major)
+    status = replace(standing(plan.rows, catalog, GRADUATION_HOURS), groups=plan.groups, major=major)
+    g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
+    sure = {row["code"] for row in db.execute("SELECT code FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))}
+    g.sure = {code: course for code, course in g.unlisted.items() if code in sure}
+    g.basis += "".join(f"-{code}" for code in sorted(g.sure))
+    return {**catalog, **g.sure}, timetable, status
 
 
-def _unknown(student):
-    """{code: name} of the student's remaining courses that are offered but missing from the catalog."""
-    catalog, timetable, status = student
-    return {s.course_code: s.name or s.course_code for s in timetable
-            if s.course_code in (status.major or ()) and s.course_code not in catalog and s.course_code not in status.in_progress
-            and status.grades.get(s.course_code) in (None, "W", "I") and not finished_group(s.course_code, status)}
+def _unlisted(catalog, timetable, status, hours):
+    """The student's remaining courses that are offered but missing from the catalog, so their prerequisites are unknown."""
+    found = {}
+    for s in timetable:
+        code, size = s.course_code, s.hours if s.hours is not None else hours.get(s.course_code)
+        if (code in (status.major or ()) and code not in catalog and code not in status.in_progress and size is not None
+                and not passed(status.grades.get(code)) and not finished_group(code, status)):
+            found[code] = Course(code, s.name or code, size, None)
+    return found
 
 
 def _not_ready():
@@ -77,9 +85,27 @@ def courses():
         if outside_major(d.course.code, status):
             continue  # another major's course is noise here
         d = replace(d, reasons=tuple(replace(r, text=_named(r.text, catalog)) for r in d.reasons))
+        if d.course.code in g.sure:
+            d = replace(d, reasons=(Reason("أكّدت أنت أنك أنهيت متطلباتها، فدليل المواد لا يذكرها.", None), *d.reasons))
         grade = status.grades.get(d.course.code)
         (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)
-    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished, unknown=_unknown(student))
+    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished)
+
+
+@advice.post("/courses/confirm")
+@student_required
+def confirm_prerequisites():
+    db = get_db()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if not _student():
+            return _not_ready()
+        codes = set(request.form.getlist("code"))
+        if not codes <= set(g.unlisted) or request.form.get("plan") != str(g.plan_id):
+            abort(400)
+        db.execute("DELETE FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))
+        db.executemany("INSERT INTO confirmed_prerequisites VALUES (?, ?, ?)", [(g.user["id"], g.plan_id, code) for code in codes])
+    return redirect(url_for("advice.schedule" if codes else "advice.courses"))
 
 
 @advice.route("/what-if", methods=["GET", "POST"])
@@ -166,11 +192,15 @@ def _results(wanted, student):
     catalog, timetable, status = student
     allowed = {code for code, d in decide(status, catalog, timetable).items() if d.allowed}
     result = build(wanted, status, catalog, timetable, allowed)
-    unknown = _unknown(student)
-    if unknown and (not result.schedules or result.schedules[0].hours < (wanted.hours or 0)):
+    waiting = [c.name for code, c in g.unlisted.items() if code not in g.sure]
+    if waiting and (not result.schedules or result.schedules[0].hours < (wanted.hours or 0)):
         result = replace(result, reasons=(*result.reasons, Reason(
-            "مواد من خطتك مطروحة هذا الفصل، ولم نقترحها لأن دليل المواد لا يذكر متطلباتها: " + "، ".join(unknown.values()) + ".", None)))
-    return result, [_card(s, catalog) for s in result.schedules]
+            "مواد من خطتك مطروحة هذا الفصل، ولم نقترحها لأن دليل المواد لا يذكر متطلباتها: " + "، ".join(waiting) + ".", None)))
+    cards = [_card(s, catalog) for s in result.schedules]
+    for card in cards:
+        if trusted := [r["name"] for r in card["rows"] if r["code"] in g.sure]:
+            card["notes"].append(f"أكّدت أنت أنك أنهيت متطلبات {'، '.join(trusted)}، فدليل المواد لا يذكرها. راجع التسجيل إن لم تكن متأكدًا.")
+    return result, cards
 
 
 @advice.route("/schedule", methods=["GET", "POST"])

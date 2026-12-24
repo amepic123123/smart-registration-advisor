@@ -20,12 +20,18 @@
   <p><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a></p>
   <p><a href="{{ url_for('advice.what_if') }}">ماذا لو رسبت في مادة أو أجّلتها؟</a></p>
   {{ rows(open_now) }}
-  {% else %}<p role="alert">لا توجد مادة متاحة لك في جدول هذا الفصل. الأسباب في الأسفل.</p>{% endif %}
+  {% else %}<p role="alert">لا توجد مادة متاحة لك في جدول هذا الفصل. {{ "أكّد مواد خطتك في الأسفل لنبني جدولك." if g.unlisted else "الأسباب في الأسفل." }}</p>{% endif %}
 </section>
-{% if unknown %}
-<section class="part" id="unknown"><h2>من خطتك، لكنها ليست في دليل المواد ({{ unknown | length }})</h2>
-  <p>هذه المواد مطروحة هذا الفصل. لا نقترحها لأن الدليل لا يذكر متطلباتها، فراجع التسجيل قبل أن تسجلها.</p>
-  <ul>{% for code, name in unknown.items() %}<li>{{ name }} ({{ code }})</li>{% endfor %}</ul>
+{% if g.unlisted %}
+<section class="part" id="unlisted"><h2>من خطتك، وتحتاج تأكيدك ({{ g.unlisted | length }})</h2>
+  <p>هذه المواد مطروحة هذا الفصل، لكن دليل المواد لا يذكر متطلباتها. اختر المواد التي أنهيت متطلباتها لنبني منها جدولك.</p>
+  <form method="post" action="{{ url_for('advice.confirm_prerequisites') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="plan" value="{{ g.plan_id }}">
+    {% for c in g.unlisted.values() %}
+    <label class="check"><input type="checkbox" name="code" value="{{ c.code }}"{{ " checked" if c.code in g.sure }}> <span><b>{{ c.name }}</b><br>{{ c.code }}، {{ c.hours }} ساعات</span></label>
+    {% endfor %}
+    <button class="button">أنهيت متطلبات ما اخترته</button>
+  </form>
 </section>
 {% endif %}
 {% if blocked %}<section class="part"><h2>غير متاحة الآن ({{ blocked | length }})</h2>{{ rows(blocked) }}</section>{% endif %}
