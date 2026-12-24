@@ -7,7 +7,7 @@ import unicodedata
 import urllib.request
 from itertools import combinations
 
-from models import DAYS, GUIDE_ANSWER_SCHEMA, REQUEST_SCHEMA, request_from_json
+from models import DAYS, GUIDE_ANSWER_SCHEMA, REQUEST_SCHEMA, request_from_json, spell_days
 
 URL = "https://api.openai.com/v1/responses"
 MAX_TEXT = 1000
@@ -96,7 +96,7 @@ def _squeeze(word):
 
 def clean(text, name, number, course_codes=()):
     """Return the text without anything that identifies the student, or raise CannotClean."""
-    text, name = _normal(text), _normal(name)
+    text, name = spell_days(_normal(text)), _normal(name)
     if len(text) > MAX_TEXT:
         raise CannotClean("text too long")
     if _INTRODUCTION.search(text):
@@ -190,6 +190,9 @@ ended by then), day_off (no lectures at all that day, "الخميس فاضي", "
 university that day, so online lectures are fine, "ما بدي أداوم الخميس", "no campus on Thursday"), include_course, exclude_course.
 Times are 24-hour HH:MM. On campus 8 to 11 is morning and 12 to 7 is afternoon. Days are English lowercase, such as thursday. \
 Courses are written exactly as the student wrote them.
+Day names in round brackets, such as "(الاحد الثلاثاء الخميس)", are a timetable pattern. "بدي مواد (الاحد الثلاثاء الخميس)" wants lectures only \
+on those days, so every other day from sunday to thursday is a day_off. Next to a wish about one day, as in "بدون دوام خميس (الاحد الثلاثاء الخميس)", \
+the pattern only says which courses they mean and adds no wish.
 unclear: any part that is not one of these wishes, or that you are not sure about, in the student's words. Never guess. \
 "مش مشكلة الخميس" accepts Thursday, so it is not a wish."""
 

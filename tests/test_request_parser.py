@@ -63,6 +63,19 @@ class ParserTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(parse_plain(text), Request(conditions=(Wish(kind, value),)))
 
+    def test_day_letters_and_hours_before_a_wish(self):
+        thursday = (Wish("off_campus", "thursday"),)
+        only_sun_tue_thu = (Wish("day_off", "monday"), Wish("day_off", "wednesday"))
+        for text, expected in (
+            ("بدي 16 ساعة بدون خميس دوام ح ث خ", Request(16, thursday)),
+            ("بدي 16 ساعة ما بدي أداوم الخميس", Request(16, thursday)),
+            ("بدي 16 ساعة ح ث خ", Request(16, only_sun_tue_thu)),
+            ("بدون دوام ن ر", Request(None, (Wish("off_campus", "monday"), Wish("off_campus", "wednesday")))),
+            ("ما بدي 16 ساعة بدون خميس", Request(None, (Wish("day_off", "thursday"),), (), ("ما بدي 16 ساعه",))),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(parse_plain(text), expected)
+
     def test_clause_scope(self):
         expected = Request(conditions=(Wish("not_before", "09:00"), Wish("exclude_course", "CS101")),
                            preferences=(Wish("day_off", "thursday"), Wish("not_after", "14:00")))

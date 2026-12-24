@@ -37,6 +37,17 @@ class Section:
     hours: int | None = None
 
 
+_ALONE = r"(?<![^\W\d_])(?<!\b[^\W\d_] )", r"(?![^\W\d_]| [^\W\d_]\b)"  # not part of a word or of a name spelled in letters
+_DAY_LETTERS = (("ح[ /،,-]*ث[ /،,-]*خ", "(الاحد الثلاثاء الخميس)"), ("ح[ /،,-]*ث", "(الاحد الثلاثاء)"), ("ن[ /،,-]+ر", "(الاثنين الاربعاء)"))
+
+
+def spell_days(text):
+    """Write the timetable's day letters, such as ح ث خ, as day names in brackets."""
+    for letters, names in _DAY_LETTERS:
+        text = re.sub(_ALONE[0] + letters + _ALONE[1], names, text)
+    return text
+
+
 def online_days(section):
     """The days of its lectures that need no trip to campus. The timetable says it in the room column."""
     days = {m.day for m in section.meetings}

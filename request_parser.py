@@ -1,7 +1,7 @@
 """Offline, clause-by-clause schedule request parsing."""
 import re
 
-from models import DAYS, Request, Wish
+from models import DAYS, Request, Wish, spell_days
 
 _NORMAL = str.maketrans("أإآةى٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹’", "اااهي01234567890123456789'",
                         "ـًٌٍَُِّْٰ")
@@ -51,6 +51,11 @@ _BOUNDARY = re.compile(
 )
 
 
+# "16 ساعة بدون خميس" is two wishes, although nothing separates them.
+_HOURS_THEN_NOT = re.compile(_HOURS.pattern + r"(?= (?:بدون|بلا|without)\b| " + _NEG.pattern + r"[^,،\n]*" + _DAY.pattern + ")")
+_GROUP = re.compile(r"\((?:ال\w+ ?)+\)")  # written by spell_days
+
+
 def _clock(match):
     hour, minute, period = match.groups()
     h, m = int(hour), int(minute or 0)
@@ -68,6 +73,9 @@ def _clock(match):
 
 
 def _wishes(clause):
+    group = _GROUP.search(clause)
+    if group and _DAY.search(_GROUP.sub("", clause)):  # "بدون خميس دوام ح ث خ": the letters only say which courses
+        group, clause = None, _GROUP.sub("", clause)
     negatives = _NEG.findall(clause)
     if len(negatives) > 1:
         return []
@@ -81,6 +89,9 @@ def _wishes(clause):
         free = re.search(r"\b(?:free|off|فاضي(?:ه|ات)?|فارغ(?:ه|ات)?|عطله|اجازه|اوف|راحه|فضي)\b", clause)
         online = re.search(r"\b(?:عن بعد|اونلاين|online|remote|from home)\b", clause)
         campus = re.search(r"\b(?:ال)?(?:[ابني]?داوم|دوام|مداوم|(?:عال|لل|بال|ل|ب)?جامعه|campus|university|uni)\b", clause)
+        if group and not (negative or free or online):  # only these days, so the other days of the week are off
+            named = {d.value for d in days}
+            return [Wish("off_campus" if campus else "day_off", d) for d in DAYS[:5] if d not in named]
         if not free and (online and not negative or campus and negative and not online):
             return [Wish("off_campus", d.value) for d in days]
         return days if bool(free) != negative and not online else []
@@ -113,13 +124,14 @@ def _wishes(clause):
 def parse_plain(text: str) -> Request:
     text = text.lower().translate(_NORMAL).strip()
     text = re.sub(r"([ap])\.m\.", r"\1m", text)
-    text = re.sub(r"[^\S\n]+", " ", text)
+    text = spell_days(re.sub(r"[^\S\n]+", " ", text))
     text = _NUMBER.sub(lambda m: str(_NUMBERS[m[0]]), text)
     text = re.sub(r"\b(?:in the morning|في الصباح)\b", "am", text)
     text = re.sub(r"\b(?:in the (?:afternoon|evening)|في المساء|بعد الظهر)\b", "pm", text)
     text = re.sub(r"\b(?:عال|ال)(?=[0-9])", "", text)
     text = re.sub(r"\b((?:no|not) (?:classes )?before [0-9:]+(?: ?[ap]m)?) (?:or|and) after\b",
                   r"\1 and not after", text)
+    text = _HOURS_THEN_NOT.sub(lambda m: m[0] + "\n", text)
     # A comma immediately after a leading softener still belongs to this clause.
     text = re.sub(r"(^|" + _BOUNDARY.pattern + r")\s*(" + _SOFT.pattern + r")[,،]", r"\1 \2 ", text)
     clauses = []
