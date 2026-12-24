@@ -34,7 +34,7 @@ An Arabic-first web app that reads a student's study plan (PDF or image), answer
    ```
 
 5. **Open the app at [http://127.0.0.1:5000](http://127.0.0.1:5000)**
-   - Log in as `admin` and open `/admin/upload` to upload a course catalog and timetable (sample files are in `hackathon-student-pack/`).
+   - Log in as `admin`, open `/admin/upload` to upload both the course catalog and timetable together in one box (sample files are in `hackathon-student-pack/`), and open `/admin/courses` to view the loaded subjects.
    - Sign up as a student at `/signup`, then use:
      - `/plan` — upload and confirm your study plan (PDF or image)
      - `/courses` — see which courses are allowed or blocked this term, with guide quotes
