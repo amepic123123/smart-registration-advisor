@@ -80,6 +80,13 @@ class MatcherTests(unittest.TestCase):
         printed = replace(plan, rows=(ROW,), equivalents=((A.code, "99104"),))
         self.assertEqual(use_known_numbers(printed, CAT, {"99104"}).rows, (ROW,))  # the printed number is already right
 
+    def test_other_courses_of_a_renumbered_series(self):
+        cat = {c.code: c for c in (Course("20001250", "تراكيب البيانات", 3, 2), Course("20001431", "نظام التشغيل", 3, 2))}
+        pairs = (("10001250", "20001250"),)
+        for name, hours, code in (("نظم التشغيل", 3, "20001431"), ("نظم التشغيل", 1, "10001431"), ("تاريخ الفن", 3, "10001431")):
+            plan = PDFPlan((PlanRow("10001431", name, hours, "B"),), None, None, equivalents=pairs)
+            self.assertEqual(use_known_numbers(plan, cat, set()).rows[0].code, code)
+
     def test_number_and_most_of_the_name_are_enough(self):
         course = Course("40101", "مبادئ هندسة البرمجيات", 3, 2)
         cat = {**CAT, course.code: course, "40102": Course("40102", "البرمجة الكينونية (2)", 3, 2)}
