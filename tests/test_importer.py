@@ -48,7 +48,8 @@ class ImporterTest(unittest.TestCase):
         self.assertEqual({code: replace(c, max_others=None) for code, c in ours.items() if not c.plan_only}, given)  # the organizers' rows, plus the training limit
         self.assertEqual({c.max_others for c in ours.values() if "تدريب" in c.name}, {1})
         self.assertGreater(len(ours), len(given))
-        project = ours["2010031496"]  # software engineering's graduation project, 80 hours in the college's tree plan
+        self.assertEqual({c.min_completed_hours for c in ours.values() if "تدريب" in c.name}, {90})
+        project = ours["2010031496"]  # software engineering's graduation project, 80 hours as in every major
         for hours, refused in ((79, True), (80, False)):
             broken = check([Section(project.code, "1")], Standing({}, completed_hours=hours), ours, [Section(project.code, "1")])
             self.assertEqual(any(v.article == 6 for v in broken), refused)
