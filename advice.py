@@ -14,7 +14,7 @@ from eligibility import Reason, decide
 from gpa import GRADUATION_HOURS, scale_for, standing
 from guide import load_guide
 from importer import load_catalog
-from models import DAYS, WISH_TYPES, Course, PlanRow, request_from_json
+from models import DAYS, WISH_TYPES, Course, PlanRow, online_days, request_from_json
 from request_parser import parse_plain
 from rules import MAX_HOURS, OVERLOAD_GPA, OVERLOAD_HOURS, can_repeat, finished_group, on_probation, outside_major, passed
 from solver import build, describe, find_courses, section_times
@@ -199,7 +199,8 @@ def _card(schedule, catalog):
     for s in schedule.sections:
         name = catalog[s.course_code].name
         for m in sorted(s.meetings, key=lambda m: DAYS.index(m.day)):
-            lectures.append({"id": s.course_code, "name": name, "day": DAYS.index(m.day), "start": m.start, "end": m.end})
+            lectures.append({"id": s.course_code, "name": name, "day": DAYS.index(m.day), "start": m.start, "end": m.end,
+                             "online": m.day in online_days(s)})
         rows.append({"code": s.course_code, "name": name, "section": s.number, "hours": catalog[s.course_code].hours, "room": s.room,
                      "times": section_times(s)})
     return {"hours": schedule.hours, "days": len({x["day"] for x in lectures}), "lectures": lectures, "rows": rows, "notes": list(schedule.notes),

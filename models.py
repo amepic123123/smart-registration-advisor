@@ -37,6 +37,17 @@ class Section:
     hours: int | None = None
 
 
+def online_days(section):
+    """The days of its lectures that need no trip to campus. The timetable says it in the room column."""
+    days = {m.day for m in section.meetings}
+    if "مدمج" not in section.room and "عن بعد" in section.room:
+        return days
+    # Blended (a room and a platform): Sunday and Tuesday on campus, Thursday online. Monday on campus, Wednesday online.
+    if len(days) > 1 and ("مدمج" in section.room or "منصة" in section.room):
+        return days & {"wednesday", "thursday"}
+    return set()
+
+
 @dataclass(frozen=True)
 class PlanRow:
     """One course line read from a student's plan. Never holds a name or university number."""
@@ -103,7 +114,8 @@ WISH_TYPES = {
     "no_start_at": "time",  # no lecture starting within that hour, 08:00 covers 08:00 to 08:59
     "not_before": "time",
     "not_after": "time",  # every lecture has ended by then
-    "day_off": "day",
+    "day_off": "day",  # no lecture at all
+    "off_campus": "day",  # no lecture on campus, online ones are fine
     "include_course": "course",
     "exclude_course": "course",
 }

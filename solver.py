@@ -4,7 +4,7 @@ from collections import defaultdict
 from dataclasses import dataclass
 from itertools import combinations, islice
 
-from models import DAYS, Schedule, WISH_TYPES, parse_time
+from models import DAYS, Schedule, WISH_TYPES, online_days, parse_time
 from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_groups, check, corequisites, hard_courses, finished_group, hour_limit, meetings_clash, outside_major, training_load,
                    on_probation, passed)
 
@@ -50,16 +50,16 @@ def find_courses(text, catalog):
 
 def section_times(section):
     """Its lectures as text, with the days that share a time together."""
-    times = {}
+    times, online = {}, online_days(section)
     for m in sorted(section.meetings, key=lambda m: DAYS.index(m.day)):
-        times.setdefault(f"{m.start // 60}:{m.start % 60:02} - {m.end // 60}:{m.end % 60:02}", []).append(DAYS_AR[m.day])
+        times.setdefault(f"{m.start // 60}:{m.start % 60:02} - {m.end // 60}:{m.end % 60:02}", []).append(DAYS_AR[m.day] + (" ★" if m.day in online else ""))
     return [f"{'، '.join(days)} {time}" for time, days in times.items()]
 
 
 def describe(wish):
     value = DAYS_AR.get(wish.value, wish.value)
     return {"no_start_at": f"لا محاضرات تبدأ الساعة {value}", "not_before": f"لا محاضرات قبل {value}", "not_after": f"لا محاضرات بعد {value}",
-            "day_off": f"{value} فاضي", "include_course": f"تسجيل {value}", "exclude_course": f"بدون {value}"}[wish.type]
+            "day_off": f"{value} فاضي", "off_campus": f"بدون دوام في الجامعة يوم {value}", "include_course": f"تسجيل {value}", "exclude_course": f"بدون {value}"}[wish.type]
 
 
 def _breaks(section, wish, catalog):
@@ -68,6 +68,8 @@ def _breaks(section, wish, catalog):
         return section.course_code in find_courses(wish.value, catalog)
     if wish.type == "day_off":
         return any(m.day == wish.value for m in section.meetings)
+    if wish.type == "off_campus":
+        return any(m.day == wish.value for m in section.meetings) and wish.value not in online_days(section)
     if WISH_TYPES[wish.type] != "time":
         return False
     time = parse_time(wish.value)
@@ -327,5 +329,6 @@ def _met(wish, sections, catalog):
 
 
 def _because(wish, sections, catalog):
-    names = [catalog[s.course_code].name for s in sections if _breaks(s, wish, catalog)]
-    return f" السبب: {'، '.join(names)}." if names else ""
+    breaking = [s for s in sections if _breaks(s, wish, catalog)]
+    online = wish.type == "day_off" and all(wish.value in online_days(s) for s in breaking)
+    return f" السبب: {'، '.join(catalog[s.course_code].name for s in breaking)}{'، ومحاضراتها في هذا اليوم عن بعد' if online else ''}." if breaking else ""
