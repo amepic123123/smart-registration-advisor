@@ -30,10 +30,37 @@ _I_AM = re.compile(r"\b(?:انا|i am|i['’]?m)\b[\W\d_]*([^\W\d_]+)")
 _AFTER_I_AM = set("""بدي بدنا بدنيش ما مش لا طالب طالبه حاب حابه عايز عايزه اريد ارغب محتاج محتاجه بحاجه بفضل افضل بحب بقدر عندي
 في سنه كمان خريج خريجه متوقع راسب راسبه ناجح ناجحه ملزم مجبر تحت على علي
 a an not free busy available taking looking trying hoping planning graduating working in on going interested able only""".split())
-_ENGLISH = set("""i a an the to of on at in is am are be no not any all and or my me we it if so do can have has had for from with
-want need like prefer please possible would could take taking give make get hours hour credit credits course courses class classes
-lecture lectures schedule before after until morning evening afternoon noon day days off free early late start end finish only
-this that these than then more less some same near sure one two three term semester week am pm""".split()) | set(DAYS)
+# Any other word in Latin letters may be a name, an address or a nickname, so the text is not sent.
+_ENGLISH = set("""i im ive id ill a an the to of on at in is am are was were be been being no not non dont doesnt didnt cant cannot wont
+isnt any all both each every other another and or but nor so if then else than that this these those there here it its my me mine we us
+our you your they them their he she his her who what when where which why how do does did done can could will would should shall may
+might must have has had having for from with without within into onto out off up down over under above below between by as about around
+before after until till during since because while also too very really just only even still yet already again once never always
+sometimes maybe perhaps please thanks thank hello hi hey ok okay yes yeah want wants wanted need needs needed like prefer preferred
+preference rather wish hope possible impossible allowed allow able give make get got take takes taking taken put keep leave let know
+think tell show find choose pick build create suggest recommend change move skip avoid exclude include add remove drop dropping
+register registered registering registration enroll sign study studying learn attend finish finished finishing complete completed
+incomplete start starts starting started end ends ending ended begin begins hour hours credit credits course courses class classes
+lecture lectures lab labs section sections schedule schedules timetable table plan plans semester semesters term terms summer year
+years week weeks weekend day days time times date morning mornings noon midday afternoon afternoons evening evenings night early
+earlier earliest late later latest first last next previous free busy empty open full closed available seat seats capacity more most
+less least few fewer many much some none enough same different one two three four five six seven eight nine ten eleven twelve thirteen
+fourteen fifteen sixteen seventeen eighteen nineteen twenty am pm oclock half quarter maximum max minimum min limit limits load
+overload light heavy easy easier hard harder difficult difficulty good better best bad balanced balance pass passed passing fail failed
+failing failure repeat repeating retake retaking improve grade grades mark gpa average cumulative calculate calculated points scale
+probation warning academic advisor adviser approve approval approved permission dean college university student students guide rule
+rules article prerequisite prerequisites prereq prereqs corequisite corequisites coreq requirement requirements required elective
+electives optional mandatory conflict conflicts clash clashes overlap overlapping withdraw withdrawal withdrawing graduate graduating
+graduation graduates deadline period privacy private data see seen delete review union offered project training internship happens
+happen mean means count counts allowed sit exam exams final midterm work working job go going come home near sure hoping planning
+looking trying interested programming database databases algorithms algorithm networks network software engineering computer science
+information systems system operating web mobile applications application design analysis security artificial intelligence intro
+introduction math mathematics calculus algebra linear discrete statistics probability physics chemistry english arabic structures
+structure object oriented visual logic digital organization architecture compilers theory ai oop os sql java python web nothing
+number anything something everything total long short big small back possibly instead except besides unless whether either neither
+along plus also exactly exact least total often usually kind sort type way ways lot lots place room building campus online""".split()) | set(DAYS) | {
+    "sun", "mon", "tue", "tues", "wed", "thu", "thurs", "fri", "sat"} | {day + "s" for day in DAYS}
+_NUMBER_WORD = re.compile(r"\b(?:zero|one|two|three|four|five|six|seven|eight|nine|و?(?:صفر|واحد|اثنين|ثلاثه|ثلاث|اربعه|اربع|خمسه|خمس|سته|ست|سبعه|سبع|ثمانيه|ثماني|تسعه|تسع))\b")
 _TIME = re.compile(r"(?<![\d:])(?:[01]?\d|2[0-3]):[0-5]\d(?![\d:])")
 _DIGIT_RUN = re.compile(r"\d(?:[\W_]*\d)+")
 # How each Arabic letter is usually written in Latin letters, including chat spellings such as 7 for ح.
@@ -58,6 +85,11 @@ def _same_name(arabic, latin):
     return bool(re.search("[a-z]", pattern)) and bool(re.fullmatch(f"(?:[ae]l)?[aeiou]*{pattern}[aeiou]*h?", latin))
 
 
+def _squeeze(word):
+    """One spelling for stretched or split names: سااارة, سا رة and سارا."""
+    return re.sub(r"(.)\1+", r"\1", word).replace("ه", "ا")
+
+
 def clean(text, name, number, course_codes=()):
     """Return the text without anything that identifies the student, or raise CannotClean."""
     text, name = _normal(text), _normal(name)
@@ -75,6 +107,8 @@ def clean(text, name, number, course_codes=()):
         text = re.sub(r"[\W_]*".join(map(re.escape, number)), " ", text)
     # Every other long number goes too, including phones, unless it is exactly a known course code.
     text = re.sub(r"\d{5,}", lambda m: m[0] if m[0] in codes else " ", text)
+    if len(re.sub(r"\D", "", _TIME.sub("", re.sub(r"\d{5,}", "", text)))) >= 7 or len(_NUMBER_WORD.findall(text)) >= 6:
+        raise CannotClean("this may be a phone number")
     for run in _DIGIT_RUN.findall(re.sub(r"\d{5,}", "x", text)):
         # A list of times is fine, but a phone number can hide one: 079 12:34 567.
         if len(re.sub(r"\D", "", run)) >= 7 and len(re.sub(r"\D", "", _TIME.sub("", run))) >= 3:
@@ -91,13 +125,16 @@ def clean(text, name, number, course_codes=()):
         if _DAY_NAMES & set(parts) and found.search(text):
             raise CannotClean("the student's name is also a day")
         text = found.sub(" ", text)
-    latin_words = set(re.findall(r"[a-z][a-z0-9]*", text)) - _ENGLISH
+    allowed = _ENGLISH.union(*(re.findall(r"[a-z]+", code) for code in codes))
+    latin_words = set(re.findall(r"[a-z]+", re.sub(r"['’]", "", text)))
+    if latin_words - allowed - set("abcdfwip") or re.search(r"\b[^\W\d_](?:[\W\d_]+[^\W\d_]\b){2}", text):
+        raise CannotClean("a word that may be a name")
     arabic_words = {re.sub(r"^(?:[وفبلك]|يا)(?=\w{3})", "", word) for word in re.findall(r"[ء-ي]+", text)}
-    if any(len(word) > 20 for word in latin_words):  # also keeps the name patterns fast
-        raise CannotClean("unreadable word")
-    if any(_same_name(part, word) for part in {*parts, *joined} for word in latin_words) or any(
-            _same_name(word, part) for part in {*parts, *joined} if part.isascii() for word in arabic_words):
+    if any(_same_name(word, part) for part in {*parts, *joined} if part.isascii() for word in arabic_words):
         raise CannotClean("this may be the student's name in another alphabet")
+    letters = _squeeze(re.sub(r"[\W\d_]", "", text))
+    if any(_squeeze(part) in letters for part in parts if len(part) > 3) or {_squeeze(p) for p in parts} & {_squeeze(w) for w in arabic_words}:
+        raise CannotClean("the student's name in another spelling")
     if any(word not in _AFTER_I_AM for word in _I_AM.findall(text)):
         raise CannotClean("the student may be introducing themselves")
 

@@ -49,7 +49,9 @@ class CleanTest(unittest.TestCase):
                            ("بدي الخميس فاضي", "خميس علي"), ("sara wants 15 hours", NAME), ("15 hours, Al-Khateeb", NAME),
                            ("ahmed 15", NAME), ("سارة 15 ساعة", "Sara Khatib"), ("محمد 15 ساعة", "Mohammad Ali"), ("انا لولو بدي 15", NAME),
                            ("I'm Lulu, 15 hours", NAME), ("sara @ uni.example", NAME), ("sara at gmail dot com", NAME),
-                           ("+962 79 123 4567 بدي 15", NAME), ("(079) 123,45,67", NAME), ("a" * 1000, NAME), ("079:12:34:56:7", NAME), ("SaraAhmadAlKhatib 15 hours", NAME), ("sarakhatib 15", NAME),
+                           ("+962 79 123 4567 بدي 15", NAME), ("(079) 123,45,67", NAME), ("a" * 1000, NAME), ("079:12:34:56:7", NAME), ("SaraAhmadAlKhatib 15 hours", NAME), ("KhatibSara 15 hours", NAME), ("x at uni.edu.jo", NAME), ("me {at} uni", NAME),
+                           ("سااارة 15", NAME), ("سا رة 15", NAME), ("س ا ر ة 15", NAME), ("s a r a", NAME), ("سارا 15", NAME), ("soso 15 hours", NAME),
+                           ("079 then 1234 then 567", NAME), ("zero seven nine one two three four", NAME), ("صفر سبعة تسعة واحد اثنين ثلاثة", NAME), ("sarakhatib 15", NAME),
                            ("phone 079 12:34 567", NAME), ("student [at] uni [dot] edu", NAME), ("student (at) uni", NAME), ("ا" * 1001, NAME)):
             with self.subTest(text=text[:20]), self.assertRaises(CannotClean):
                 clean(text, name, NUMBER)
