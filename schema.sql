@@ -28,6 +28,15 @@ CREATE TABLE IF NOT EXISTS schedules (
     FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id)
 );
 
+-- Courses missing from the catalog whose prerequisites the student says are done.
+CREATE TABLE IF NOT EXISTS confirmed_prerequisites (
+    student_id INTEGER NOT NULL,
+    plan_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    PRIMARY KEY (student_id, plan_id, code),
+    FOREIGN KEY (student_id, plan_id) REFERENCES plans(student_id, id)
+);
+
 -- Kept separate so authentication never loads redaction data.
 CREATE TABLE IF NOT EXISTS student_identity (
     student_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

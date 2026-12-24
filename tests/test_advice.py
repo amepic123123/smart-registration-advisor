@@ -114,7 +114,7 @@ class AdviceTests(unittest.TestCase):
         page = self.client.get("/courses").text
         self.assertIn("TST4", page)
         self.assertNotIn("TST5", page)  # offered and open, but it belongs to another major
-        self.assertIn("<li>مادة بلا دليل (NEW1)</li>", page)
+        self.assertIn('name="code" value="NEW1">', page)
         self.assertNotIn("TST5", self.client.get("/what-if").text)
         page = self.results().text  # 15 hours need the fifth course
         self.assertIn("البديل 12 ساعة", page)
@@ -122,6 +122,25 @@ class AdviceTests(unittest.TestCase):
         self.assertNotIn("TST5", page)
         page = self.results(hours="12", type="include_course", value="TST5", kind="condition").text
         self.assertIn("ليست في خطة تخصصك", page)
+        old = self.results(hours="12").text
+        for codes in (["TST5"], ["NEW1", "TST5"], ["TST1"]):  # only what the page offered can be confirmed
+            self.assertEqual(self.post("/courses/confirm", plan="1", code=codes).status_code, 400)
+        self.assertEqual(self.post("/courses/confirm", plan="9", code="NEW1").status_code, 400)
+        self.user(2)
+        self.assertIn("ابدأ بخطتك", self.post("/courses/confirm", plan="1", code="NEW1").text)
+        self.user(3)  # an admin
+        self.assertEqual(self.post("/courses/confirm", plan="1", code="NEW1").status_code, 404)
+        self.user(1)
+        self.assertNotIn(" checked", self.client.get("/courses").text)
+        self.assertEqual(self.post("/courses/confirm", plan="1", code="NEW1").location, "/schedule")
+        self.assertIn('value="NEW1" checked', self.client.get("/courses").text)
+        page = self.results().text  # the confirmed course makes 15 hours possible
+        self.assertNotIn("البديل", page)
+        self.assertIn("أكّدت أنت أنك أنهيت متطلبات مادة بلا دليل", page)
+        self.assertEqual(self.save(old, hours="12").status_code, 409)  # shown before the confirmation
+        self.assertEqual(self.save(page).status_code, 302)
+        self.post("/courses/confirm", plan="1")
+        self.assertIn("البديل 12 ساعة", self.results().text)
 
     def test_same_name_under_another_number(self):
         self.plan([s for s in SECTIONS if s.course_code != "TST1"] + [Section("NEW1", "1", name=COURSES["TST1"].name, hours=3)])
