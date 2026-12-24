@@ -239,6 +239,19 @@ class GuideTests(unittest.TestCase):
                 self.assertTrue(ans_neg.found)
                 self.assertEqual(ans_neg.article.number, 4)
 
+        # Negated words in a question must still match positive guide articles (never hide them).
+        for query, expected_article in (
+            ("Can I register if I have not passed the prerequisite?", 6),
+            ("I did not pass the prerequisite", 6),
+            ("هل استطيع تسجيل مادة غير موجودة في الجدول الدراسي؟", 8),
+            ("مادة غير موجودة في الجدول", 8),
+        ):
+            with self.subTest(query=query):
+                ans = self.guide.answer(query)
+                self.assertTrue(ans.found, f"no match for {query!r}")
+                self.assertEqual(ans.article.number, expected_article)
+                self.assertTrue(self.guide.verify_quote(expected_article, ans.quote))
+
         # General negation scoping works on arbitrary guides in both Arabic ("غير") and English ("not").
         custom = parse_guide(
             "### المادة 1: الرسوم\n"
