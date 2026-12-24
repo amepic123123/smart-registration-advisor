@@ -102,7 +102,7 @@ input[type=file] { padding: .85rem; border-style: dashed; cursor: pointer; }
 
 /* The advisor's requests: the whole row opens the schedule */
 .requests { margin: 0; padding: 0; list-style: none; }
-.requests a { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; align-items: center; padding: .9rem .25rem; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+.requests :is(a, div) { display: grid; grid-template-columns: 1fr auto; gap: 0 1rem; align-items: center; padding: .9rem .25rem; border-bottom: 1px solid var(--line); color: var(--ink); text-decoration: none; }
 .requests a:hover { background: var(--tray); }
 .requests b { font-size: 1.125rem; }
 .requests span { color: var(--soft); font-size: .9375rem; }
@@ -299,14 +299,9 @@ label textarea { min-height: 6.5rem; resize: vertical; }
 .check input { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin-top: .15rem; }
 
 /* Rate my condition */
-.condition-major { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem 1rem; margin-bottom: 1.25rem; }
-.condition-major label { margin-bottom: 0; flex: 1 1 14rem; max-width: 22rem; }
-.condition-major select {
-  display: block; width: 100%; min-height: 3rem; margin-top: .4rem; padding: .5rem .85rem;
-  border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit;
-}
-.condition-summary { margin-bottom: 1rem; padding: .85rem 1.1rem; border: 1px solid var(--line); border-radius: 8px; background: var(--tray); }
-.condition-summary p:last-child { margin-bottom: 0; }
-.condition-summary small { color: var(--soft); }
-.condition-verdict { padding: .85rem 1.1rem; border-inline-start: 3px solid var(--accent); border-radius: 6px; background: var(--tray); }
-.condition-verdict[role=alert] { border-inline-start-color: var(--alert); color: var(--alert); }
+.verdict { margin-bottom: .25rem; font-size: 1.75rem; font-weight: 700; line-height: 1.5; }
+.verdict:is(.ahead, .on_track) { color: var(--good); }
+.verdict.late { color: var(--alert); }
+.verdict.slightly_late { justify-self: start; width: fit-content; padding: 0 .6rem; border-radius: 4px; background: var(--mark); color: var(--on-mark); }
+.requests + .start { margin-block: 1.25rem; }
+@media (max-width: 40rem) { .top .pages { gap: .8rem; } .top .pages a { font-size: .9375rem; } }

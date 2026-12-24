@@ -251,6 +251,9 @@ class ConditionPageTests(unittest.TestCase):
         self.assertIn('role="alert"', page.text)
         self.assertIn("السنة الثالثة", page.text)
         self.assertIn("ابنِ جدولي بأولوية هذه المواد", page.text)
+        self.assertIn("أنت متأخر عن الخطة", page.text)
+        self.assertLess(page.text.index("سجّل هذه أولًا"), page.text.index("كل المواد حسب السنة"))
+        self.assertEqual(page.text.count("data-open"), 1)  # the student's own year opens first
 
         # Manual major switcher (?major=se) + invalid query parameter falls back safely
         se_page = self.client.get("/condition?major=se")

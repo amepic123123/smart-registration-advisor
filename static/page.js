@@ -43,7 +43,7 @@ document.querySelectorAll('.tabs').forEach(box => {
     const step = {ArrowLeft: 1, ArrowRight: -1}[e.key], next = step && (panes.findIndex(pane => !pane.hidden) + step + panes.length) % panes.length;
     if (step) { show(next); bar.children[next].focus(); }
   };
-  box.prepend(bar); box.classList.add('on'); show(0);
+  box.prepend(bar); box.classList.add('on'); show(Math.max(0, panes.findIndex(pane => 'open' in pane.dataset)));
 });
 reveal(location.hash.slice(1));
 // Ready examples are added to what the student wrote.

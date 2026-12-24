@@ -1,107 +1,72 @@
 {% extends "base.html" %}
 {% block title %}وضعي الدراسي | مرشد التسجيل الذكي{% endblock %}
+{% macro hours(n) %}{{ "ساعة واحدة" if n == 1 else "ساعتان" if n == 2 else n ~ " ساعات" }}{% endmacro %}
+{% macro row(c, state="", mark="") %}
+<li><div><b>{{ c.name }}</b><span>{{ hours(c.hours) }}{% if c.unlocks_count and c.state == "untaken" %}، تفتح {{ "مادة بعدها" if c.unlocks_count == 1 else "مادتين بعدها" if c.unlocks_count == 2 else c.unlocks_count ~ " مواد بعدها" }}{% endif %}</span>{% if state %}<span class="state {{ mark }}">{{ state }}</span>{% endif %}</div></li>
+{% endmacro %}
 {% block content %}
+{% set headline = {"ahead": "أنت متقدّم على الخطة", "on_track": "أنت ماشٍ مع الخطة", "slightly_late": "أنت متأخر قليلًا", "late": "أنت متأخر عن الخطة"}[report.verdict] %}
+{% set waiting = report.overdue_courses | rejectattr("can_take_now") | list %}
 <section class="part">
   <h1>وضعي الدراسي</h1>
-
-  <form class="condition-major" method="get" action="{{ url_for('condition.view') }}">
-    <label>التخصص الإرشادي
-      <select name="major">
-        {% for key, label in report.available_majors %}
-        <option value="{{ key }}"{% if key == report.major_key %} selected{% endif %}>{{ label }}</option>
+  <div class="duo">
+    <div>
+      <p class="verdict {{ report.verdict }}"{% if report.verdict in ("ahead", "on_track") %} data-rafeeq="happy"{% elif report.verdict == "late" %} role="alert"{% endif %}>{{ headline }}</p>
+      <p>{{ report.verdict_detail }}</p>
+      <div class="load"><span><b>{{ report.student_year_label }}</b></span><span>{{ report.completed_hours }} من {{ report.graduation_hours }} ساعة</span>
+        <meter min="0" max="{{ report.graduation_hours }}" value="{{ report.completed_hours }}">{{ report.completed_hours }} من {{ report.graduation_hours }}</meter></div>
+      {% if report.in_progress_hours %}<p class="hint">وتدرس الآن {{ report.in_progress_hours }} ساعة.</p>{% endif %}
+    </div>
+    <div>
+      <h2>{{ "سجّل هذه أولًا" if take_now else "لا توجد مادة تبدأ بها هذا الفصل" }}</h2>
+      {% if take_now %}
+      <ul class="requests">
+        {% for c in take_now %}{{ row(c, "متأخرة" if c.year < report.student_year else "", "must") }}{% endfor %}
+      </ul>
+      <form class="start" method="post" action="{{ url_for('advice.results') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="hours" value="">
+        {% for c in take_now %}
+        <input type="hidden" name="type" value="include_course"><input type="hidden" name="value" value="{{ c.schedule_code }}"><input type="hidden" name="kind" value="preference">
         {% endfor %}
-      </select>
-    </label>
-    <button class="button">عرض الخطة</button>
-  </form>
-
-  <div class="condition-summary">
-    <p><strong>السنة الدراسية الحالية:</strong> {{ report.student_year_label }} <small>(0–33 أولى، 33–66 ثانية، 66–99 ثالثة، 99–132 رابعة)</small></p>
-    <p><strong>الساعات المنجزة:</strong> {{ report.completed_hours }} من {{ report.graduation_hours }} ساعة{% if report.in_progress_hours %} (+ {{ report.in_progress_hours }} ساعة تدرسها هذا الفصل){% endif %}.</p>
-    <p><strong>الخطة المعتمدة للمقارنة:</strong> {{ report.major_name }}{% if report.auto_detected %} (تحديد تلقائي من خطتك){% endif %}.</p>
+        <button class="button">ابنِ جدولي بأولوية هذه المواد</button>
+      </form>
+      {% endif %}
+      {% if waiting %}<p class="hint">مواد متأخرة لا يمكن تسجيلها هذا الفصل: {{ waiting | map(attribute="name") | join("، ") }}.</p>{% endif %}
+    </div>
   </div>
 
-  {% if report.verdict in ("ahead", "on_track") %}
-  <p class="condition-verdict" data-rafeeq="happy"><strong>{{ report.verdict_title }}.</strong> {{ report.verdict_detail }}</p>
-  {% elif report.verdict == "late" %}
-  <p class="condition-verdict" role="alert"><strong>{{ report.verdict_title }}.</strong> {{ report.verdict_detail }}</p>
-  {% else %}
-  <p class="condition-verdict"><strong>{{ report.verdict_title }}.</strong> {{ report.verdict_detail }}</p>
-  {% endif %}
-</section>
-
-{% if report.priority_courses %}
-<section class="part">
-  <h2>أولوياتك للفصل القادم</h2>
-  <p>مرتّبة حسب أقدم سنة إرشادية ثم عدد المواد التي تفتحها وتوفّرها هذا الفصل.</p>
-  <table class="pairs">
-    <thead><tr><th scope="col">المادة</th><th scope="col">لماذا لها أولوية؟</th></tr></thead>
-    <tbody>
-      {% for c in report.priority_courses[:8] %}
-      <tr>
-        <th scope="row"><b>{{ c.name }}</b><br>{{ c.code }}، {{ c.hours }} ساعات</th>
-        <td>
-          {% if c.year < report.student_year %}متأخرة من السنة {{ c.year }}{% else %}من مواد سنتك الحالية (السنة {{ c.year }}){% endif %}
-          {% if c.unlocks_count %} · تفتح {{ c.unlocks_count }} {% if c.unlocks_count == 1 %}مادة{% elif c.unlocks_count == 2 %}مادتين{% else %}مواد{% endif %} لاحقة{% endif %}
-          · {% if c.can_take_now %}متاحة للتسجيل هذا الفصل{% elif c.offered_now %}مطروحة لكن تحتاج متطلبًا سابقًا أولًا{% else %}غير مطروحة هذا الفصل{% endif %}
-        </td>
-      </tr>
+  <details class="fold"><summary>كل المواد حسب السنة</summary>
+    <div class="tabs">
+      {% for y in report.years %}
+      {% set left = y.in_progress | length + y.untaken | length %}
+      <section data-tab="السنة {{ y.year }}"{% if y.year == report.student_year %} data-open{% endif %}>
+        <h3 class="tabname">{{ y.label }}</h3>
+        <p>أنجزت {{ y.compulsory_hours_done }} من {{ y.compulsory_hours_total }} ساعة إجبارية{% if y.elective_hours %}، ومعها {{ y.elective_note or (y.elective_hours ~ " ساعات اختيارية") }}{% endif %}.</p>
+        {% if left %}
+        <ul class="requests">
+          {% for c in y.untaken %}{{ row(c, "متأخرة" if y.year < report.student_year else "متاحة الآن" if c.can_take_now else "ليست متاحة الآن", "must" if y.year < report.student_year else "approved" if c.can_take_now else "") }}{% endfor %}
+          {% for c in y.in_progress %}{{ row(c, "تدرسها الآن") }}{% endfor %}
+        </ul>
+        {% else %}<p data-done>أنهيت كل مواد هذه السنة.</p>{% endif %}
+        {% if y.taken %}
+        <details class="fold"><summary>أنهيتها ({{ y.taken | length }})</summary>
+          <ul class="requests">{% for c in y.taken %}{{ row(c, c.grade if c.grade and c.grade != "P" else "ناجح") }}{% endfor %}</ul>
+        </details>
+        {% endif %}
+      </section>
       {% endfor %}
-    </tbody>
-  </table>
-
-  {% if take_now %}
-  <form class="start" method="post" action="{{ url_for('advice.results') }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <input type="hidden" name="hours" value="">
-    {% for c in take_now %}
-    <input type="hidden" name="type" value="include_course">
-    <input type="hidden" name="value" value="{{ c.schedule_code }}">
-    <input type="hidden" name="kind" value="preference">
-    {% endfor %}
-    <button class="button">ابنِ جدولي بأولوية هذه المواد</button>
-    <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a>
-  </form>
-  {% endif %}
-</section>
-{% endif %}
-
-<section class="part">
-  <h2>التفصيل حسب السنوات الأربع</h2>
-  <div class="tabs">
-    {% for y in report.years %}
-    {% set total_count = y.taken | length + y.in_progress | length + y.untaken | length %}
-    <section class="part" data-tab="السنة {{ y.year }} ({{ y.taken | length }}/{{ total_count }})">
-      <h3 class="tabname">{{ y.label }}{% if y.year == report.student_year %} — سنتك الحالية{% endif %}</h3>
-      <p>أنجزت {{ y.compulsory_hours_done }} من {{ y.compulsory_hours_total }} ساعة إجبارية{% if y.elective_hours %} (إضافة إلى {{ y.elective_note or (y.elective_hours ~ ' ساعات اختيارية') }}){% endif %}.</p>
-      <table class="pairs">
-        <thead><tr><th scope="col">المادة</th><th scope="col">الحالة</th></tr></thead>
-        <tbody>
-          {% for c in y.taken %}
-          <tr>
-            <th scope="row"><b>{{ c.name }}</b><br>{{ c.code }}، {{ c.hours }} ساعات</th>
-            <td>أنهيتها ({% if c.grade and c.grade != 'P' %}{{ c.grade }}{% else %}ناجح{% endif %})</td>
-          </tr>
-          {% endfor %}
-          {% for c in y.in_progress %}
-          <tr>
-            <th scope="row"><b>{{ c.name }}</b><br>{{ c.code }}، {{ c.hours }} ساعات</th>
-            <td>تدرسها هذا الفصل</td>
-          </tr>
-          {% endfor %}
-          {% for c in y.untaken %}
-          <tr>
-            <th scope="row"><b>{{ c.name }}</b><br>{{ c.code }}، {{ c.hours }} ساعات</th>
-            <td>
-              {% if y.year < report.student_year %}متبقية — متأخرة عن سنتك{% else %}متبقية{% endif %}
-              {% if c.can_take_now %} · متاحة هذا الفصل{% elif c.offered_now %} · مطروحة (تحتاج متطلبًا){% endif %}
-            </td>
-          </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    </section>
-    {% endfor %}
-  </div>
+    </div>
+  </details>
+  <details class="fold"><summary>نقارنك بخطة {{ report.major_name }}. غيّر التخصص</summary>
+    <form class="start" method="get" action="{{ url_for('condition.view') }}">
+      <label>التخصص
+        <select name="major">
+          {% for key, label in report.available_majors %}<option value="{{ key }}"{% if key == report.major_key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <button class="button quiet">قارن</button>
+    </form>
+  </details>
 </section>
 {% endblock %}
