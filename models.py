@@ -69,6 +69,7 @@ class PlanRow:
     grade: str | None  # None = not taken yet, or unreadable when "grade" is in unclear
     in_progress: bool = False
     unclear: tuple[str, ...] = ()  # fields the student must be asked about
+    guess: str = ""  # course number we think an unread tree box shows, only ever offered as a suggestion
 
 
 @dataclass(frozen=True)

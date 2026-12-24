@@ -62,16 +62,18 @@
   {% if boxes %}
   <section class="part">
     <h2>مربعات معلَّمة لم نقرأ اسمها ({{ boxes|length }})</h2>
-    <p>افتح صورتك واختر اسم المادة في كل مربع.</p>
+    <p>اخترنا لك أقرب مادة حيث استطعنا التخمين. قارنها بصورتك وصحّح ما يلزم قبل التأكيد.</p>
     {% for i, row in boxes %}
       {% set key = 'box-' ~ i %}
+      {% set pick = request.form.get(key, row.guess) %}
       <div class="question">
         <label for="{{ key }}">{{ row.name }} ({{ 'تدرسها الآن' if row.in_progress else 'أنهيتها' }})</label>
         <select id="{{ key }}" name="{{ key }}" required>
           <option value="">اختر المادة</option>
           <option value="none">ليست مادة، تجاهل المربع</option>
-          {% for c in box_choices %}<option value="{{ c.code }}"{% if request.form.get(key) == c.code %} selected{% endif %}>{{ c.name }} ({{ c.code }})</option>{% endfor %}
+          {% for c in box_choices %}<option value="{{ c.code }}"{% if pick == c.code %} selected{% endif %}>{{ c.name }} ({{ c.code }})</option>{% endfor %}
         </select>
+        {% if row.guess %}<p><mark>تخميننا</mark> تأكد منه.</p>{% endif %}
       </div>
     {% endfor %}
   </section>

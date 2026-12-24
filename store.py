@@ -67,7 +67,11 @@ def load_plan(db, student_id, plan_id=None, *, review=False):
     row = db.execute("SELECT data FROM plans WHERE student_id=? AND (? IS NULL OR id=?) "
                      "AND (confirmed=1 OR ?) ORDER BY id DESC LIMIT 1",
                      (student_id, plan_id, plan_id, review)).fetchone()
+    if not row:
+        return None
+    data = json.loads(row[0])
+    data["rows"] = [{"guess": "", **r} for r in data["rows"]]  # older plans lack it
     return _decode(
         PDFPlan,
-        {"groups": [], "lists_all": False, "equivalents": [], "is_tree": False, "uni_answered": True, "student_gpa": None, **json.loads(row[0])},
-    ) if row else None  # older plans lack these
+        {"groups": [], "lists_all": False, "equivalents": [], "is_tree": False, "uni_answered": True, "student_gpa": None, **data},
+    )  # older plans lack these
