@@ -1,7 +1,8 @@
 import unittest
 
-from gpa import GRADE_POINTS, GRADUATION_HOURS, grade_points, resolve_repeats, standing
-from models import Course, PlanRow, Section, Standing
+from gpa import GRADE_POINTS, GRADUATION_HOURS, counted_groups, grade_points, resolve_repeats, standing
+from models import Course, Group, PlanRow, Section, Standing
+from pdf_reader import PDFPlan
 from rules import check
 from tests.samples import COURSES, PLAN
 
@@ -11,6 +12,12 @@ def row(code, grade=None, hours=3, in_progress=False, unclear=()):
 
 
 class GpaTest(unittest.TestCase):
+    def test_finished_hours_of_a_part(self):
+        rows = (row("A", "B"), row("B", in_progress=True), row("C", "F"), row("D"), row("A", "C"))
+        for printed, counted in ((0, 6), (9, 9)):  # A once and B; the printed number wins when it is more
+            plan = PDFPlan(rows, None, None, (Group("x", 9, printed, ("A", "B", "C", "D", "A")),))
+            self.assertEqual(counted_groups(plan)[0].completed, counted)
+
     def test_grade_scale_matches_article_15(self):
         expected = {
             "A+": 4.0,  # not in the guide, but printed on real plans

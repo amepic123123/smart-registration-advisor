@@ -35,6 +35,7 @@
 </section>
 {% endif %}
 {% if blocked %}<section class="part"><h2>غير متاحة الآن ({{ blocked | length }})</h2>{{ rows(blocked) }}</section>{% endif %}
+{% if done_parts %}<section class="part"><h2>أجزاء أنهيت ساعاتها</h2><p>لا نعرض بقية مواد هذه الأجزاء لأنك لا تحتاجها: {{ done_parts | join("، ") }}.</p></section>{% endif %}
 {% if finished %}
 <section class="part"><h2>أنهيتها ({{ finished | length }})</h2>
   <details><summary>اعرض المواد التي نجحت فيها</summary>{{ rows(finished) }}</details>

@@ -11,7 +11,7 @@ from ai_client import AIUnavailable, NotSent, understand
 from app import get_db
 from auth import student_required, student_row
 from eligibility import Reason, decide
-from gpa import GRADUATION_HOURS, scale_for, standing
+from gpa import GRADUATION_HOURS, counted_groups, scale_for, standing
 from guide import load_guide
 from importer import load_catalog
 from models import DAYS, WISH_TYPES, Course, PlanRow, online_days, request_from_json
@@ -68,7 +68,7 @@ def _student():
     major = listed if plan.lists_all else None
     catalog = _with_it_majors(catalog, listed)
     g.points = scale_for(plan, plan.rows, catalog)
-    status = replace(standing(plan.rows, catalog, GRADUATION_HOURS, g.points), groups=plan.groups, major=major)
+    status = replace(standing(plan.rows, catalog, GRADUATION_HOURS, g.points), groups=counted_groups(plan), major=major)
     g.unlisted = _unlisted(catalog, timetable, status, {r.code: r.hours for r in plan.rows})
     sure = {row["code"] for row in db.execute("SELECT code FROM confirmed_prerequisites WHERE student_id = ? AND plan_id = ?", (g.user["id"], g.plan_id))}
     g.sure = {code: course for code, course in g.unlisted.items() if code in sure}
@@ -98,16 +98,19 @@ def courses():
     if not student:
         return _not_ready()
     catalog, timetable, status = student
-    open_now, finished, blocked = [], [], []
+    open_now, finished, blocked, done_parts = [], [], [], {}
     for d in decide(status, catalog, timetable, timetable_names={s.course_code: s.name for s in timetable if s.name}).values():
         if outside_major(d.course.code, status):
             continue  # another major's course is noise here
+        if d.course.code not in status.in_progress and (part := finished_group(d.course.code, status)):
+            done_parts[part.name] = None  # nothing more is needed from this part
+            continue
         d = replace(d, reasons=tuple(replace(r, text=_named(r.text, catalog)) for r in d.reasons))
         if d.course.code in g.sure:
             d = replace(d, reasons=(Reason("أكّدت أنت أنك أنهيت متطلباتها، فدليل المواد لا يذكرها.", None), *d.reasons))
         grade = status.grades.get(d.course.code)
         (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)
-    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished)
+    return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished, done_parts=done_parts)
 
 
 @advice.post("/courses/confirm")

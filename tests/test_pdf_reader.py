@@ -125,6 +125,9 @@ class PDFTests(unittest.TestCase):
         plan = self.read(part(40, "اختيارية", "٩", "٦") + row(60, "1234567890"),
                          row(60, "1234567891") + part(80, "المواد الاستدراكية", "0", "6") + row(100, "1234567892"))
         self.assertEqual(plan.groups, (Group("اختيارية", 9, 6, ("1234567890", "1234567891")),))  # goes on over the page
+        plan = self.read(part(40, "المواد الممنوع دراستها", "3", "0") + row(60, "1234567890")
+                         + line(72, (296, "1234567891"), (132, "٣"), (250, "رسم")))
+        self.assertEqual(([r.code for r in plan.rows], plan.groups), (["1234567890"], ()))  # a forbidden course counts only if taken
 
     def test_page_limit_and_no_text(self):
         self.assertEqual(len(self.read(*([course(100)] * 20)).rows), 20)

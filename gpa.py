@@ -1,7 +1,9 @@
 """Cumulative GPA, completed hours, and academic standing from a student's plan."""
+from dataclasses import replace
 from decimal import Decimal, ROUND_HALF_UP
 
 from models import Standing
+from rules import passed
 
 # Article 15: grade points. Its scale ends at A, so an A+ printed on a plan counts as A.
 GRADE_POINTS = {
@@ -142,3 +144,10 @@ def standing(rows, catalog=None, graduation_hours=None, points=GRADE_POINTS):
         completed_hours=completed_hours,
         hours_to_graduate=hours_to_graduate,
     )
+
+
+def counted_groups(plan):
+    """The parts of the plan with their finished hours: the printed number, or what the courses add up to if that is more.
+    The report counts the courses being taken now as well."""
+    hours = {r.code: r.hours or 0 for r in plan.rows if passed(r.grade) or r.in_progress}
+    return tuple(replace(g, completed=max(g.completed, sum(hours.get(code, 0) for code in set(g.codes)))) for g in plan.groups)

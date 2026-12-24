@@ -188,7 +188,7 @@ def _parse(xml):
         raise ValueError("يتجاوز الملف 20 صفحة.")
     rows = []
     equivalents = set()
-    groups, codes = [], []
+    groups, codes, forbidden = [], [], False
     gpa = hours = None
     has_text = lists_all = False
     for page in pages:
@@ -201,15 +201,16 @@ def _parse(xml):
             has_text = True
             text = " ".join(_logical(t) for _, t in reversed(line))
             if text.startswith("المتطلب"):
-                codes, part = [], _GROUP.match(text)
-                if part and int(part[2]):  # remedial courses need 0 hours
+                codes, part, forbidden = [], _GROUP.match(text), "الممنوع" in text
+                if part and int(part[2]) and not forbidden:  # remedial courses need 0 hours
                     groups.append((part[1], int(part[2]), int(part[3]), codes))
                 continue
             following = lines[i+1][1] if i+1 < len(lines) and lines[i+1][0] - y <= 10 else ()
             pair = list(_report_rows(line, following, equivalents, in_table))
             if pair:
                 in_table = lists_all = True
-                rows.extend(pair)
+                # "المواد الممنوع دراستها" are not part of the plan, unless one was already taken.
+                rows.extend(row for row in pair if not forbidden or row.grade or row.in_progress)
                 codes.extend(row.code for row in pair)
                 continue
             row = _course(line)

@@ -9,7 +9,7 @@ from unittest.mock import patch
 from advice import _with_it_majors
 from ai_client import AIUnavailable, NotSent
 from app import create_app, get_db
-from models import Course, Meeting, PlanRow, Section, Wish, Request
+from models import Group, Course, Meeting, PlanRow, Section, Wish, Request
 from pdf_reader import PDFPlan
 from store import save_dataset, save_plan
 
@@ -109,6 +109,18 @@ class AdviceTests(unittest.TestCase):
         self.assertIn("المادة 6، صفحة 3", rest)
         self.assertIn("«أساس تجريبي»", rest)  # the name, not only the number
         self.assertIn("لا يجوز للطالب إعادة تسجيل مادة نجح فيها بتقدير C أو أعلى.", rest)
+
+    def test_finished_parts_are_not_shown(self):
+        rows = (PlanRow("TST8", "مادة منجزة", 3, "B"), PlanRow("TST1", "مادة", 3, None), PlanRow("TST2", "مادة", 3, None))
+        for printed, shown in ((3, False), (0, False), (None, True)):  # the printed hours, or the courses' own hours, are enough
+            with self.subTest(printed=printed):
+                needed = 3 if printed is not None else 6
+                part = Group("اختيارية التجربة", needed, printed or 0, ("TST8", "TST1"))
+                self.plan(plan=PDFPlan(rows, 3.0, 3, (part,), lists_all=True))
+                page = self.client.get("/courses").text
+                self.assertEqual("TST1" in page, shown)
+                self.assertEqual("أجزاء أنهيت ساعاتها" in page, not shown)
+                self.assertIn("TST2", page)
 
     def test_only_courses_of_the_students_major(self):
         rows = [PlanRow("TST8", "مادة منجزة", 3, "B"), *(PlanRow(code, code, 3, None) for code in ("TST1", "TST2", "TST3", "TST4", "NEW1"))]
