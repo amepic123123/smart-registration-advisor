@@ -24,11 +24,15 @@ const cue = (P, ended) => {
   const [x, y] = at === 5 ? [wide() ? .04 : .13, .87] : DOCK()[at]; rafeeq.dock(x, y);
   if (at !== scene) { scene = at; if (LINES[at] && !seen.has(at)) { seen.add(at); setTimeout(() => LINES[at](rafeeq), at ? 150 : 900); } }
 };
-let P = 0;
+let P = 0, drawn = '';
 const frame = now => {
   const r = $('track').getBoundingClientRect(), want = clamp(-r.top / (r.height - innerHeight)) * 5;
   P += (want - P) * (still.matches ? 1 : .13); if (Math.abs(want - P) < .0004) P = want;
   cue(P, r.bottom < innerHeight * .45);
+  // Nothing to draw once the story is off the screen, or when it has not moved.
+  const state = `${P} ${innerWidth} ${innerHeight}`, floating = P < 1.3 && !still.matches;
+  if (r.bottom < 0 || (state === drawn && !floating)) return requestAnimationFrame(frame);
+  drawn = state;
   const line = span(P, .5, 1.3), stack = span(P, 1.75, 2.5), fold = span(P, 3.6, 4.35), L = LINE(), w = sheets[0].offsetWidth, narrow = !wide();
   sheets.forEach((el, s) => {
     const f = FLOAT[s], bob = still.matches ? 0 : Math.sin(now / 1400 + s * 1.7) * (1 - line);
