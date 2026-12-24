@@ -46,6 +46,10 @@ class ImporterTest(unittest.TestCase):
         ours, given = load_catalog(PACK.parent / "data" / "catalog_it_majors.csv"), load_catalog(PACK / "catalog.csv")
         self.assertEqual({code: c for code, c in ours.items() if not c.plan_only}, given)  # the organizers' rows are unchanged
         self.assertGreater(len(ours), len(given))
+        project = ours["2010031496"]  # software engineering's graduation project, 80 hours in the college's tree plan
+        for hours, refused in ((79, True), (80, False)):
+            broken = check([Section(project.code, "1")], Standing({}, completed_hours=hours), ours, [Section(project.code, "1")])
+            self.assertEqual(any(v.article == 6 for v in broken), refused)
 
     def test_difficulty_may_be_missing_but_not_wrong(self):
         for text in ("code,name,credits\nTST1,مادة,3\n", "code,name,credits,difficulty\nTST1,مادة,3,\n"):
