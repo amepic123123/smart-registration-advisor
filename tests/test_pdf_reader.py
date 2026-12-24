@@ -90,7 +90,9 @@ class PDFTests(unittest.TestCase):
                          (172, "مك"), (53, "2024")) + line(68, (160, other)))
         first = linked("1234567890", "9876543210")
         reverse = linked("9876543210", "1234567890")
-        self.assertEqual(self.read(first, reverse).rows, (PlanRow("1234567890", "رسم", 3, "C+"),))
+        plan = self.read(first, reverse)
+        self.assertEqual(plan.rows, (PlanRow("1234567890", "رسم", 3, "C+"),))
+        self.assertEqual(plan.equivalents, (("1234567890", "9876543210"),))
         alone = line(60, (296, "1234567890"), (132, "٣"), (120, "ج+"), (250, "رسم"), (172, "م.ك"), (53, "2024"))
         self.assertEqual(self.read(alone).rows, (PlanRow("1234567890", "رسم", 3, "C+"),))  # no number under it: no question
 

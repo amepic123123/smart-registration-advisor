@@ -29,6 +29,7 @@ class PDFPlan:
     printed_hours: int | None
     groups: tuple[Group, ...] = ()
     lists_all: bool = False  # the two-column report also lists the courses not taken yet
+    equivalents: tuple[tuple[str, str], ...] = ()  # (printed number, the number under "مك"): one course, two numbers
 
 
 def _lines(page):
@@ -162,7 +163,7 @@ def _report_rows(line, following, equivalents, in_table):
             words = [t for t in title if t.replace(".", "") != "مك"]
             if words != title:
                 title = words
-                # The number under "مك" is an equivalent course. It only tells which rows the reverse index repeats.
+                # The number under "مك" is the same course under another number. The reverse index repeats such rows.
                 links = [t for t in extra if re.fullmatch(r"\d{9,10}", t)]
                 if any((link, code) in equivalents for link in links):
                     continue
@@ -226,7 +227,7 @@ def _parse(xml):
                     hours = int(number)
     if not has_text:
         raise NoText("لا يوجد نص في الملف. استخدم قارئ الصور.")
-    return PDFPlan(tuple(rows), gpa, hours, tuple(Group(*g[:3], tuple(g[3])) for g in groups if g[3]), lists_all)
+    return PDFPlan(tuple(rows), gpa, hours, tuple(Group(*g[:3], tuple(g[3])) for g in groups if g[3]), lists_all, tuple(sorted(equivalents)))
 
 
 def read_pdf(path) -> PDFPlan:

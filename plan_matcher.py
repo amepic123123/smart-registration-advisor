@@ -48,6 +48,13 @@ def _same_words(a, b):
     return bool(a) and all(w in b or len(w) >= 5 and any(_near(w, other) for other in b) for w in a)
 
 
+def _most_words(a, b):
+    """More than half of the longer name is shared, as in "أساسيات هندسة البرمجيات" and "مبادئ هندسة البرمجيات"."""
+    a, b = ({w for w in _words(x) if len(w) > 2 or w.isdecimal()} for x in (a, b))
+    levels = [{w for w in x if w.isdecimal()} for x in (a, b)]
+    return not (all(levels) and levels[0] != levels[1]) and 2 * len(a & b) > max(len(a - levels[0]), len(b - levels[1]))
+
+
 def _code(text):
     # Punctuation can be meaningful in an identifier. Never discard a damaged digit.
     return text.strip().casefold().translate(_FOLD)
@@ -98,6 +105,23 @@ def _questions(index, row, course=None):
             yield Question(index, field, f"راجع {_LABEL.get(field, 'هذا الحقل')} في خطتك ثم أكّد صحته.", (_CONFIRM,))
 
 
+def use_known_numbers(plan, catalog, offered):
+    """An older plan prints a course's old number, with the new one under "مك". Keep whichever number we know."""
+    others, renamed, rows = {}, {}, []
+    for printed, other in plan.equivalents:
+        others.setdefault(printed, []).append(other)
+    for row in plan.rows:
+        numbers = (row.code, *others.get(row.code, ()))
+        known = [n for n in numbers if n in catalog]
+        code = next((n for n in known if _same_words(row.name, catalog[n].name)), None) or next((n for n in (*known, *numbers) if n in catalog or n in offered), row.code)
+        if code != row.code:
+            renamed[row.code] = code
+            row = replace(row, code=code, name=catalog[code].name if code in catalog else row.name)
+        rows.append(row)
+    groups = tuple(replace(g, codes=tuple(renamed.get(c, c) for c in g.codes)) for g in plan.groups)
+    return replace(plan, rows=tuple(rows), groups=groups)
+
+
 def match(rows, catalog) -> tuple[Match, ...]:
     """One result per input row. A suggestion with questions is not confirmed."""
     results = []
@@ -110,7 +134,7 @@ def match(rows, catalog) -> tuple[Match, ...]:
         by_name = [c for c in catalog.values() if name and _key(c.name) == name]
         if len(by_code) == 1 and by_code[0] not in by_name and by_code[0].hours == row.hours and not {"code", "name"} & set(row.unclear):
             # When another course has this very name, only an equal set of words settles it.
-            if (_words(row.name) == _words(by_code[0].name) if by_name else _same_words(row.name, by_code[0].name)):  # same number and hours, and only the wording differs
+            if (_words(row.name) == _words(by_code[0].name) if by_name else _same_words(row.name, by_code[0].name) or _most_words(row.name, by_code[0].name)):  # same number and hours, and only the wording differs
                 row, by_name = replace(row, name=by_code[0].name), by_code
         common = [c for c in by_code if c in by_name]
         choices = tuple(by_code + [c for c in by_name if c not in by_code])
