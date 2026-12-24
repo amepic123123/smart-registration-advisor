@@ -38,13 +38,16 @@ def answer_question(guide, db, question: str, full_name: str, university_number:
     Returns (Article, verbatim_quote) or None when the guide has no verified answer.
     """
     matches = guide.search(question, limit=5)
-    if not matches:
-        return None
-    articles = {m.article.number: m.article.text for m in matches}
+    if matches:
+        articles = {m.article.number: m.article.text for m in matches}
+    else:
+        articles = {a.number: a.text for a in guide.articles}
     try:
         found = ai_client.find_quote(db, question, full_name, university_number, articles)
     except ai_client.AIUnavailable:
         # Plain-code fallback when ChatGPT is unavailable or text cannot be cleaned safely.
+        if not matches:
+            return None
         plain = guide.answer(question)
         if plain.found and plain.article and plain.quote and guide.verify_quote(plain.article.number, plain.quote):
             return plain.article, plain.quote

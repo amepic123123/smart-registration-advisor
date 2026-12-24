@@ -60,29 +60,19 @@ a { color: var(--accent); text-underline-offset: .25em; }
 }
 .button:hover { background: var(--accent-press); }
 .panel { max-width: 27rem; margin: clamp(2.5rem, 8vw, 5rem) auto 0; }
-.panel-wide { max-width: 42rem; }
 .panel h1 { margin-bottom: 1.5rem; font-size: 1.875rem; }
 .panel p { color: var(--soft); }
-.panel .lead { margin-bottom: 1.5rem; }
 .panel fieldset { margin-top: 1.75rem; padding-top: 1.5rem; border: 0; border-top: 1px solid var(--line); }
 .panel fieldset p { margin-bottom: 1.25rem; }
 .panel form .button, form.panel .button { width: 100%; margin-top: .5rem; }
 .panel .button + p { margin-top: 1.25rem; text-align: center; }
 label { display: block; margin-bottom: 1.25rem; font-weight: 600; }
-label input, label textarea {
+label input {
   display: block; width: 100%; min-height: 3rem; margin-top: .4rem; padding: .5rem .85rem;
   border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 400;
 }
-label textarea { min-height: 6.5rem; resize: vertical; }
-label input:focus-visible, label textarea:focus-visible { border-color: var(--accent); outline-width: 2px; outline-offset: 0; }
+label input:focus-visible { border-color: var(--accent); outline-width: 2px; outline-offset: 0; }
 .panel [role=alert] { margin-bottom: 1.25rem; color: var(--alert); font-weight: 600; }
-.guide-result { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
-.guide-result h2 { margin-bottom: 1rem; font-size: 1.25rem; }
-.guide-quote {
-  margin: 0 0 1rem; padding: 1rem 1.25rem; border-inline-start: 3px solid var(--accent);
-  border-radius: 4px; background: var(--tray); color: var(--ink); font-size: 1.0625rem;
-}
-.guide-source { color: var(--soft); font-size: .9375rem; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Weekly timetable, used by _week.html */
@@ -160,3 +150,19 @@ td { color: var(--soft); }
   .split h2 { margin: 0; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } }
+
+/* Ask the guide */
+.panel-wide { max-width: 42rem; }
+.panel .lead { margin-bottom: 1.5rem; }
+label textarea {
+  display: block; width: 100%; min-height: 6.5rem; margin-top: .4rem; padding: .5rem .85rem;
+  border: 1px solid var(--field); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 400; resize: vertical;
+}
+label textarea:focus-visible { border-color: var(--accent); outline-width: 2px; outline-offset: 0; }
+.guide-result { margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.guide-result h2 { margin-bottom: 1rem; font-size: 1.25rem; }
+.guide-quote {
+  margin: 0 0 1rem; padding: 1rem 1.25rem; border-inline-start: 3px solid var(--accent);
+  border-radius: 4px; background: var(--tray); color: var(--ink); font-size: 1.0625rem;
+}
+.guide-source { color: var(--soft); font-size: .9375rem; }

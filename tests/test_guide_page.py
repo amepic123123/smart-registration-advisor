@@ -128,11 +128,41 @@ class GuidePageTests(unittest.TestCase):
 
             for off_topic in ("وين موقف الباصات؟", "Where is the bus stop?"):
                 with self.subTest(question=off_topic):
-                    with patch("ai_client.find_quote") as mock_ai:
+                    with patch("ai_client.find_quote", return_value=None) as mock_ai:
                         res = self._post("/guide", question=off_topic)
                     self.assertEqual(res.status_code, 200)
-                    self.assertIn(NO_MATCH_MESSAGE, res.text)
-                    mock_ai.assert_not_called()
+                    self.assertIn(f'<p role="alert">{NO_MATCH_MESSAGE}</p>', res.text)
+                    mock_ai.assert_called_once()
+                    self.assertEqual(len(mock_ai.call_args.args[4]), 20)
+
+                    # Offline fallback when ChatGPT is unavailable still says "not in the guide".
+                    res_offline = self._post("/guide", question=off_topic)
+                    self.assertEqual(res_offline.status_code, 200)
+                    self.assertIn(f'<p role="alert">{NO_MATCH_MESSAGE}</p>', res_offline.text)
+
+    def test_search_miss_sends_all_twenty_articles_to_ai(self):
+        self._signup("student1")
+        self._login("student1")
+
+        cases = [
+            ("When does add and drop end?", 16, "تمتد فترة السحب والإضافة خلال الأسبوع الأول من بدء الفصل الدراسي."),
+            ("الشعبة مليانة شو أعمل؟", 10, "يحق للطالب الانتقال إلى شعبة أخرى للمادة نفسها إذا توفرت فيها مقاعد شاغرة."),
+        ]
+        for question, art_num, quote in cases:
+            with self.subTest(question=question):
+                with patch("ai_client.find_quote", return_value=(art_num, quote)) as mock_ai:
+                    res = self._post("/guide", question=question)
+                self.assertEqual(res.status_code, 200)
+                self.assertIn(f"المادة {art_num}", res.text)
+                self.assertIn(quote, res.text)
+                mock_ai.assert_called_once()
+                self.assertEqual(len(mock_ai.call_args.args[4]), 20)
+
+                # If ChatGPT is unavailable when search missed, report not in the guide.
+                with patch.dict("os.environ", OPENAI_API_KEY=""):
+                    offline = self._post("/guide", question=question)
+                self.assertEqual(offline.status_code, 200)
+                self.assertIn(f'<p role="alert">{NO_MATCH_MESSAGE}</p>', offline.text)
 
     def test_ai_answer_redacts_identity_and_verifies_verbatim_quote(self):
         self._signup("student1", full_name="ليان الحسن", university_number="202654321")
