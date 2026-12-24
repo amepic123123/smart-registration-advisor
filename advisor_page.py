@@ -9,6 +9,8 @@ from rules import MAX_HOURS
 
 advisor = Blueprint("advisor", __name__)
 MAX_NOTE = 500
+NOTES = ("الجدول مناسب", "خفّف الساعات هذا الفصل", "وزّع المواد الصعبة على فصلين", "راجعني قبل التسجيل")  # one tap instead of typing
+_PENDING_FIRST = "ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.overload DESC, r.id DESC"
 
 
 def _shared_review(review_id):
@@ -64,17 +66,19 @@ def unshare(schedule_id):
 @advisor_required
 def inbox():
     rows = get_db().execute(
-        "SELECT id, hours, overload, status, note FROM reviews "
-        "ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, overload DESC, id DESC"
+        "SELECT r.id, r.hours, r.overload, r.status, s.data "
+        "FROM reviews r JOIN schedules s ON s.id = r.schedule_id AND s.student_id = r.student_id " + _PENDING_FIRST
     ).fetchall()
-    return render_template("advisor.html", reviews=rows)
+    return render_template("advisor.html", reviews=[{**dict(row), "card": json.loads(row["data"])} for row in rows])
 
 
 @advisor.get("/advisor/reviews/<int:review_id>")
 @advisor_required
 def detail(review_id):
     row = _shared_review(review_id)
-    return render_template("advisor_review.html", review=row, card=json.loads(row["data"]), max_note=MAX_NOTE)
+    waiting = get_db().execute("SELECT r.id FROM reviews r WHERE r.status = 'pending' AND r.id != ? " + _PENDING_FIRST + " LIMIT 1", (review_id,)).fetchone()
+    return render_template("advisor_review.html", review=row, card=json.loads(row["data"]), max_note=MAX_NOTE, notes=NOTES,
+                           next_id=waiting and waiting["id"])
 
 
 @advisor.post("/advisor/reviews/<int:review_id>")

@@ -108,6 +108,23 @@ class AdvisorReviewTests(unittest.TestCase):
         self.as_user(3)
         self.assertEqual(self.client.get("/schedule").status_code, 404)
 
+    def test_the_advisor_goes_from_one_request_to_the_next(self):
+        self.setup_plan(student_id=1, grade="B", printed_gpa=3.0)
+        self.as_user(1)
+        for _ in range(2):
+            self.post(self.save_first_schedule(hours=15) + "/share")
+        self.as_user(4)
+        self.assertIn("بانتظار قرارك (2)", self.client.get("/advisor").text)
+        page = self.client.get(self.post("/advisor/reviews/2", decision="rejected", note="خفّف الساعات").location).text
+        self.assertIn('href="/advisor/reviews/1">الطلب التالي', page)
+        self.assertIn("خفّف الساعات", page)
+        page = self.client.get(self.post("/advisor/reviews/1", decision="approved").location).text
+        self.assertNotIn("الطلب التالي", page)
+        inbox = self.client.get("/advisor").text
+        self.assertIn("تمت مراجعتها (2)", inbox)
+        for private in ("سارة", "202699123", "student1", "مادة تجريبية"):
+            self.assertNotIn(private, inbox)
+
     def test_unshared_schedule_stays_private_and_optional_under_18_hours(self):
         self.setup_plan(student_id=1, grade="B", printed_gpa=3.0)
         self.as_user(1)

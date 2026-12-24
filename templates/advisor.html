@@ -1,32 +1,31 @@
 {% extends "base.html" %}
 {% block title %}مراجعة الجداول | المرشد الأكاديمي{% endblock %}
 {% block content %}
+{% set waiting, done = reviews | selectattr("status", "equalto", "pending") | list, reviews | rejectattr("status", "equalto", "pending") | list %}
 <section class="part">
   <h1>طلبات مراجعة الجداول</h1>
-  <p>لا تظهر هنا إلا الجداول التي اختار أصحابها مشاركتها للمراجعة، دون أسماء أو أرقام جامعية أو خطط دراسية (المادة 18).</p>
+  <p>{% if waiting %}{{ "طلب واحد ينتظر" if waiting | length == 1 else "طلبان ينتظران" if waiting | length == 2 else waiting | length ~ " طلبات تنتظر" }} قرارك.{% elif reviews %}راجعت كل الطلبات.{% else %}لا توجد جداول مشاركة للمراجعة حاليًا.{% endif %}</p>
   {% if reviews %}
-  <table>
-    <thead>
-      <tr>
-        <th scope="col">الطلب</th>
-        <th scope="col">الساعات</th>
-        <th scope="col">النوع</th>
-        <th scope="col">الحالة</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in reviews %}
-      <tr>
-        <th scope="row"><a href="{{ url_for('advisor.detail', review_id=r.id) }}">طلب مراجعة #{{ r.id }}</a></th>
-        <td>{{ r.hours }} ساعة</td>
-        <td>{{ "زيادة عبء (تلزم موافقة)" if r.overload else "مراجعة اختيارية" }}</td>
-        <td>{{ "بانتظار المراجعة" if r.status == "pending" else "موافق عليه" if r.status == "approved" else "مرفوض" }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p>لا توجد جداول مشاركة للمراجعة حاليًا.</p>
+  <div class="tabs">
+    {% for title, items, empty in [("بانتظار قرارك", waiting, "لا يوجد طلب ينتظر قرارك الآن."), ("تمت مراجعتها", done, "لم تراجع أي طلب بعد.")] %}
+    <section data-tab="{{ title }} ({{ items | length }})">
+      <h2 class="tabname">{{ title }}</h2>
+      {% if items %}
+      <ul class="requests">
+        {% for r in items %}
+        <li><a href="{{ url_for('advisor.detail', review_id=r.id) }}">
+          <b>{{ r.hours }} ساعة في {{ r.card.days | days }}</b>
+          <span>طلب مراجعة #{{ r.id }}{% if r.card.difficulty %}، صعوبته {{ r.card.difficulty }} من 5{% endif %}</span>
+          {% if r.status == "pending" %}<span class="state{{ " must" if r.overload }}">{{ "زيادة عبء (تلزم موافقة)" if r.overload else "مراجعة اختيارية" }}</span>
+          {% else %}<span class="state {{ r.status }}">{{ "موافق عليه" if r.status == "approved" else "مرفوض" }}</span>{% endif %}
+        </a></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p>{{ empty }}</p>{% endif %}
+    </section>
+    {% endfor %}
+  </div>
   {% endif %}
+  <p class="hint">ترى فقط الجداول التي اختار أصحابها إرسالها، دون أسماء أو أرقام جامعية أو خطط دراسية (المادة 18).</p>
 </section>
 {% endblock %}
