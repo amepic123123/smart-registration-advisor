@@ -126,6 +126,12 @@ class GuidePageTests(unittest.TestCase):
             self.assertIn("المادة 12", en.text)
             self.assertIn("لا يجوز للطالب إعادة تسجيل مادة نجح فيها بتقدير C أو أعلى.", en.text)
 
+            # The guide has no absence rule, so the word "limit" alone must not bring the article about hours.
+            for text in ("What is the absence limit?", "How many absences are allowed?"):
+                self.assertIn(NO_MATCH_MESSAGE, self._post("/guide", question=text).text)
+                self.assertEqual(ai_client.clean(text, "سارة التجريبية", "202699999"), text.lower())
+            ai_client.clean("What is the maximum number of credit hours per term?", "سارة التجريبية", "202699999")
+
             for off_topic in ("وين موقف الباصات؟", "Where is the bus stop?"):
                 with self.subTest(question=off_topic):
                     with patch("ai_client.find_quote", return_value=None) as mock_ai:

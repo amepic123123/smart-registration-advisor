@@ -62,6 +62,15 @@ def _require(role):
     return decorate
 
 
+def account_error(username, password):
+    """What is wrong with a new account's username or password, or None."""
+    if len(username) > 50:
+        return "اسم المستخدم طويل. الحد الأقصى 50 حرفًا."
+    if not 8 <= len(password) <= 200:
+        return "كلمة المرور يجب أن تكون من 8 إلى 200 حرف."
+    return None
+
+
 student_required = _require("student")
 admin_required = _require("admin")
 advisor_required = _require("advisor")
@@ -90,6 +99,12 @@ def signup():
         number = request.form.get("university_number", "").strip()
         if not (username and password.strip() and name and number):
             error = "يرجى تعبئة جميع الحقول."
+        elif error := account_error(username, password):
+            pass
+        elif len(name) > 100:
+            error = "الاسم طويل. الحد الأقصى 100 حرف."
+        elif not (number.isdecimal() and 5 <= len(number) <= 15):
+            error = "الرقم الجامعي أرقام فقط، من 5 إلى 15 رقمًا."
         else:
             db = get_db()
             try:
@@ -139,6 +154,8 @@ def logout():
 def create_admin(username, password):
     if not username.strip() or not password.strip():
         raise click.ClickException("Username and password are required.")
+    if account_error(username.strip(), password):
+        raise click.ClickException("Use a username of up to 50 characters and a password of 8 to 200.")
     db = get_db()
     try:
         with db:
@@ -157,6 +174,8 @@ def create_admin(username, password):
 def create_advisor(username, password):
     if not username.strip() or not password.strip():
         raise click.ClickException("Username and password are required.")
+    if account_error(username.strip(), password):
+        raise click.ClickException("Use a username of up to 50 characters and a password of 8 to 200.")
     db = get_db()
     try:
         with db:

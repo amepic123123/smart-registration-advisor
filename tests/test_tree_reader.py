@@ -1,4 +1,5 @@
 """Tests for local marked prerequisite tree plan reading, university requirements prompt, and GPA-free/optional-GPA flow."""
+import re
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -72,7 +73,7 @@ class TreeReaderUnitTests(unittest.TestCase):
         self.assertEqual(len(boxes), 8)
         marks = [detect_mark(img.crop(b)) for b in boxes]
         self.assertEqual(marks.count("stroke"), 4)
-        self.assertEqual(marks.count("highlight"), 1)
+        self.assertEqual(marks.count("blue"), 1)
         self.assertEqual(marks.count(None), 3)
 
         # Clean magenta box specifically returns None (no false positive).
@@ -165,11 +166,12 @@ class TreeReaderUnitTests(unittest.TestCase):
         self.assertIsNone(plan.student_gpa)
 
         by_code = {r.code: r for r in plan.rows}
-        # Marked courses (red & cyan) -> grade='P', including expanded lab 1910011101!
+        # Red -> finished, including expanded lab 1910011101. Blue -> studying now.
         self.assertEqual(by_code["1910011100"].grade, "P")
         self.assertEqual(by_code["1910011101"].grade, "P")
         self.assertEqual(by_code["1910011351"].grade, "P")
-        self.assertEqual(by_code["1910011431"].grade, "P")
+        self.assertIsNone(by_code["1910011431"].grade)
+        self.assertTrue(by_code["1910011431"].in_progress)
         self.assertEqual(by_code["110101152"].grade, "P")
         # Unmarked courses -> grade=None
         self.assertIsNone(by_code["2010031440"].grade)
@@ -295,6 +297,37 @@ class TreePlanWebFlowTests(unittest.TestCase):
         self.assertIn("خطتك بلا علامات", what_if_html)
         self.assertIn("تراكيب البيانات", what_if_html)
         self.assertNotIn("يصبح معدلك 0.00", what_if_html)
+
+    def test_marked_boxes_we_cannot_read_are_asked_never_dropped(self):
+        spec = [(100, 100, 260, 156, LAVENDER, "red"), (320, 100, 480, 156, PLUM, "cyan"), (540, 100, 700, 156, PLUM, "red"),
+                (760, 100, 920, 156, LAVENDER, "red"), (100, 260, 260, 316, LAVENDER, None), (320, 260, 480, 316, LAVENDER, None)]
+        buf = BytesIO()
+        _make_tree_image(spec).save(buf, "PNG")
+        with patch("plans.read_image", side_effect=TableNotFound()), \
+                patch("tree_reader._ocr_crops", return_value=["مبادئ إحصاء", "+ مختبر 12", "", "", "الرياضيات المتقطعة", ""]):
+            url = self.post("/plan", file=(BytesIO(buf.getvalue()), "tree.png")).location
+        page = self.client.get(url).text
+        keys = re.findall(r'<select id="(box-\d+)"', page)
+        self.assertEqual(len(keys), 3)  # the unmarked empty box is not a question
+        self.assertIn("أعلى الصورة", page)
+        self.assertIn("أجب عن الأسئلة", self.post(url, action="confirm", uni_done="yes").text)
+        self.assertIn('role="alert"', self.post(url, action="save", **{keys[0]: "999"}).text)
+        lab_box = re.search(r'for="(box-\d+)">[^<]*مختبر', page)[1]
+        blue_box = re.search(r'for="(box-\d+)">[^<]*تدرسها الآن', page)[1]
+        last = ({*keys} - {lab_box, blue_box}).pop()
+        self.post(url, action="save", uni_done="yes", **{lab_box: "1910011100", blue_box: "1910011110", last: "none"})
+        self.assertEqual(self.post(url, action="confirm", uni_done="yes").location, url)
+        with self.app.app_context():
+            rows = {r.code: r for r in load_plan(get_db(), 1).rows}
+        self.assertNotIn("", rows)
+        self.assertEqual([rows[c].grade for c in ("1910011100", "1910011101", "110108103")], ["P"] * 3)
+        self.assertTrue(rows["1910011110"].in_progress)
+
+    def test_a_word_that_fits_many_courses_names_none(self):
+        names = ("توثيق البرمجيات", "تصميم البرمجيات", "فحص البرمجيات")
+        catalog = {str(i): Course(str(i), name, 3, 3) for i, name in enumerate(names)}
+        self.assertIsNone(_match_course("البرمجيات", catalog)[0])
+        self.assertEqual(_match_course("فحص البرمجيات", catalog)[0].name, "فحص البرمجيات")
 
     def test_optional_student_gpa_applies_probation_limit_and_rejects_bad_gpa(self):
         url = self._upload_tree()

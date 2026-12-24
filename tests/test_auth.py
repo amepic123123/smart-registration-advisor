@@ -52,6 +52,16 @@ class AuthTests(unittest.TestCase):
         self.assertIn("الصفحة غير موجودة", missing.text)
         self.assertEqual(self.app.test_client().post("/login", data=form).status_code, 400)  # no session, no login
 
+    def test_signup_rejects_weak_or_wrong_details(self):
+        good = dict(username="zain", password="example-pass", full_name="زين المثالي", university_number="٢٠٢٦٠٠٠٠١")
+        for wrong in (dict(password="a"), dict(password="a" * 201), dict(username="u" * 51), dict(full_name="ا" * 101),
+                      dict(university_number="abcdef"), dict(university_number="12"), dict(university_number="1" * 16)):
+            with self.subTest(wrong=wrong):
+                self.assertIn('role="alert"', self.post("/signup", **{**good, **wrong}).text)
+        self.assertEqual(self.post("/signup", **good).location, "/login")
+        weak = self.app.test_cli_runner().invoke(args=["create-admin", "staff"], input="a\na\n")
+        self.assertNotEqual(weak.exit_code, 0)
+
     def test_schedule_privacy(self):
         self.signup("first")
         self.signup("second")

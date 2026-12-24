@@ -7,19 +7,20 @@
   {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>اسم المستخدم
-    <input name="username" autocomplete="username" dir="auto" required>
+    <input name="username" autocomplete="username" dir="auto" maxlength="50" required>
   </label>
   <label>كلمة المرور
-    <input type="password" name="password" autocomplete="{{ 'new' if signup else 'current' }}-password" required>
+    <input type="password" name="password" autocomplete="{{ 'new' if signup else 'current' }}-password"{% if signup %} minlength="8" maxlength="200" aria-describedby="password-rule"{% endif %} required>
+    {% if signup %}<small id="password-rule">8 أحرف على الأقل</small>{% endif %}
   </label>
   {% if signup %}
   <fieldset>
   <p id="privacy">نحفظ اسمك الكامل ورقمك الجامعي فقط لإزالتهما من نصوصك محليًا قبل إرسالها إلى أي نموذج ذكاء اصطناعي.</p>
   <label>الاسم الكامل
-    <input name="full_name" autocomplete="name" aria-describedby="privacy" dir="auto" required>
+    <input name="full_name" autocomplete="name" aria-describedby="privacy" dir="auto" maxlength="100" required>
   </label>
   <label>الرقم الجامعي
-    <input name="university_number" inputmode="numeric" aria-describedby="privacy" dir="ltr" required>
+    <input name="university_number" inputmode="numeric" aria-describedby="privacy" dir="ltr" minlength="5" maxlength="15" required>
   </label>
   </fieldset>
   {% endif %}

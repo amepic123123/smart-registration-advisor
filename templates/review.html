@@ -45,20 +45,37 @@
 </tr>
 {% endmacro %}
 {% set now, taken, later = [], [], [] %}
-{% for row in plan.rows %}{% if not (plan.is_tree and row.code.startswith(uni_extra_prefixes)) %}{% set _ = (now if row.in_progress else taken if row.grade else later).append(loop.index0) %}{% endif %}{% endfor %}
+{% for row in plan.rows %}{% if not (plan.is_tree and (not row.code or row.code.startswith(uni_extra_prefixes))) %}{% set _ = (now if row.in_progress else taken if row.grade else later).append(loop.index0) %}{% endif %}{% endfor %}
 <form class="plan" method="post">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="part">
     <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
     {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
     <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
-    {% if plan.is_tree and not confirmed %}<p>قرأنا {{ plan.rows | length }} مادة من صورة شجرة خطتك (والمواد المعلَّمة منها مُسجَّلة كمنجزة بلا علامات ولا معدل). راجع القائمة وتأكّد من عدم نقص أي مادة أنجزتها، ثم أضف متطلبات الجامعة ويمكنك إدخال معدلك التراكمي اختياريًا.</p>{% endif %}
+    {% if plan.is_tree and not confirmed %}<p>قرأنا {{ plan.rows | length }} مادة من صورة شجرة خطتك (المظلَّل بالأزرق تدرسه الآن، وأي علامة أخرى تعني أنك أنهيت المادة). راجع القائمة وتأكّد من عدم نقص أي مادة أنجزتها، ثم أضف متطلبات الجامعة ويمكنك إدخال معدلك التراكمي اختياريًا.</p>{% endif %}
     {% if confirmed %}<button class="button quiet" name="action" value="edit">عدّل خطتي</button>{% endif %}
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
     {% if studying > most %}<p role="alert">خطتك تقول إنك تدرس {{ studying }} ساعة الآن، ولا يسمح أي فصل بأكثر من {{ most }}. {% if confirmed %}اضغط «عدّل خطتي»{% else %}<a href="#now-list">افتح «تدرسها الآن»</a>{% endif %} وأزل علامة المواد التي لا تدرسها.</p>{% endif %}
   </section>
   <div class="duo"><div>
+  {% if boxes %}
+  <section class="part">
+    <h2>مربعات معلَّمة لم نقرأ اسمها ({{ boxes|length }})</h2>
+    <p>افتح صورتك واختر اسم المادة في كل مربع.</p>
+    {% for i, row in boxes %}
+      {% set key = 'box-' ~ i %}
+      <div class="question">
+        <label for="{{ key }}">{{ row.name }} ({{ 'تدرسها الآن' if row.in_progress else 'أنهيتها' }})</label>
+        <select id="{{ key }}" name="{{ key }}" required>
+          <option value="">اختر المادة</option>
+          <option value="none">ليست مادة، تجاهل المربع</option>
+          {% for c in box_choices %}<option value="{{ c.code }}"{% if request.form.get(key) == c.code %} selected{% endif %}>{{ c.name }} ({{ c.code }})</option>{% endfor %}
+        </select>
+      </div>
+    {% endfor %}
+  </section>
+  {% endif %}
   {% if questions %}
   <section class="part">
     <h2>أسئلة للمراجعة ({{ questions|length }})</h2>

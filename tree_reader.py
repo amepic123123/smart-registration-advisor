@@ -192,7 +192,7 @@ def _find_boxes(image: Image.Image) -> list[tuple[int, int, int, int]]:
 
 
 def detect_mark(crop: Image.Image) -> str | None:
-    """Return 'stroke', 'highlight', or None for a single RGB course-box crop."""
+    """Return 'stroke', 'blue' (a blue highlight), 'highlight' (another colour), or None for a single RGB course-box crop."""
     w, h = crop.size
     mx, my = max(1, w // 10), max(1, h // 10)
     inner = crop.crop((mx, my, max(mx + 1, w - mx), max(my + 1, h - my)))
@@ -203,6 +203,7 @@ def detect_mark(crop: Image.Image) -> str | None:
 
     stroke = 0
     highlight = 0
+    blue = 0
     for i in range(0, len(raw), 3):
         r, g, b = raw[i], raw[i + 1], raw[i + 2]
         # High-chroma drawn strokes (red/orange slash, green check, bright yellow pen).
@@ -214,17 +215,18 @@ def detect_mark(crop: Image.Image) -> str | None:
             stroke += 1
         # Translucent highlighter fills shifting pill interior away from purple/lavender/grey
         # (cyan/blue highlighter, green highlighter, yellow highlighter).
-        if (
-            (b >= 115 and b - r >= 18 and g >= r + 6)
-            or (g >= 120 and g - r >= 22 and g - b >= 14)
+        if b >= 115 and b - r >= 18 and g >= r + 6:
+            blue += 1
+        elif (
+            (g >= 120 and g - r >= 22 and g - b >= 14)
             or (r >= 185 and g >= 165 and b <= 105)
         ):
             highlight += 1
 
     if stroke / total >= 0.010:
         return "stroke"
-    if highlight / total >= 0.15:
-        return "highlight"
+    if (blue + highlight) / total >= 0.15:
+        return "blue" if blue >= highlight else "highlight"
     return None
 
 
@@ -360,6 +362,7 @@ def _match_course(raw_text: str, catalog: dict) -> tuple[object | None, bool]:
 
     best = None
     best_score = 0.0
+    tied = False  # "البرمجيات" alone fits many courses, so it names none of them
     for course in catalog.values():
         c_norm = _norm(course.name)
         if "مختبر" in c_norm:
@@ -380,11 +383,12 @@ def _match_course(raw_text: str, catalog: dict) -> tuple[object | None, bool]:
         score = recall * 0.7 + precision * 0.3 + (0.05 if c_nums == q_nums and c_nums else 0.0)
         if c_norm in augmented:
             score += 0.35
-        if score > best_score:
-            best_score = score
-            best = course
+        if score > best_score + 1e-9:
+            best_score, best, tied = score, course, False
+        elif abs(score - best_score) <= 1e-9 and _words(course.name) != _words(best.name):
+            tied = True
 
-    if best is None or best_score < 0.55:
+    if best is None or tied or best_score < 0.55:
         return None, has_lab
     return best, has_lab
 
@@ -406,6 +410,20 @@ def university_courses(catalog: dict) -> tuple[list, list]:
     return compulsory, elective
 
 
+def _place(box, size) -> str:
+    """Where a box is in the picture, so the student can find it."""
+    x, y = (box[0] + box[2]) / 2 / size[0], (box[1] + box[3]) / 2 / size[1]
+    return f"{('أعلى', 'وسط', 'أسفل')[min(2, int(y * 3))]} الصورة {('يسارًا', 'في المنتصف', 'يمينًا')[min(2, int(x * 3))]}"
+
+
+def labs_of(course, catalog) -> list:
+    return [lab for code in course.corequisites if (lab := catalog.get(code)) and "مختبر" in _norm(lab.name)]
+
+
+def names_lab(text: str) -> bool:
+    return "مختبر" in _norm(text)
+
+
 def read_tree(path, catalog: dict) -> PDFPlan:
     """Read a marked prerequisite tree image locally into a GPA-free PDFPlan draft."""
     image = _load_rgb(path)
@@ -416,28 +434,22 @@ def read_tree(path, catalog: dict) -> PDFPlan:
 
     rows_by_code = {}
     unmatched = []
-    for raw_text, mark in zip(texts, marks):
-        if _is_skip_label(raw_text):
+    for box, raw_text, mark in zip(boxes, texts, marks):
+        if _is_skip_label(raw_text) and (_norm(raw_text) or not mark):
             continue
         course, has_lab = _match_course(raw_text, catalog)
-        grade = "P" if mark else None
+        studying = mark == "blue"
+        grade = "P" if mark and not studying else None
         if course is None:
             if mark:
-                cleaned = raw_text.strip()[:200]
-                if cleaned:
-                    unmatched.append(PlanRow("", cleaned, None, "P", unclear=("code", "hours")))
+                read = f"، قرأنا «{raw_text.strip()[:100]}»" if raw_text.strip() else ""
+                unmatched.append(PlanRow("", _place(box, image.size) + read, None, grade, studying, ("code", "hours")))
             continue
-        # Preserve taken ('P') if duplicate boxes hit the same course.
-        prev = rows_by_code.get(course.code)
-        if prev is None or (grade == "P" and prev.grade is None):
-            rows_by_code[course.code] = PlanRow(course.code, course.name, course.hours, grade)
-        if has_lab:
-            for coreq in course.corequisites:
-                lab = catalog.get(coreq)
-                if lab and "مختبر" in _norm(lab.name):
-                    prev_lab = rows_by_code.get(lab.code)
-                    if prev_lab is None or (grade == "P" and prev_lab.grade is None):
-                        rows_by_code[lab.code] = PlanRow(lab.code, lab.name, lab.hours, grade)
+        for c in (course, *(labs_of(course, catalog) if has_lab else ())):
+            prev = rows_by_code.get(c.code)
+            # When two boxes hit the same course, a marked one wins and finished beats studying.
+            if prev is None or (grade and not prev.grade) or (studying and not prev.grade):
+                rows_by_code[c.code] = PlanRow(c.code, c.name, c.hours, grade, studying)
 
     if not rows_by_code and not unmatched:
         raise TableNotFound()
