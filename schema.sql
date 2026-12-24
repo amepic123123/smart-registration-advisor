@@ -34,3 +34,11 @@ CREATE TABLE IF NOT EXISTS student_identity (
     full_name TEXT NOT NULL,
     university_number TEXT NOT NULL
 );
+
+-- Saved ChatGPT replies: the same request gives the same answer, and the exact JSON sent can be inspected.
+-- Never linked to a student.
+CREATE TABLE IF NOT EXISTS ai_replies (
+    id TEXT PRIMARY KEY,
+    sent TEXT NOT NULL,
+    reply TEXT NOT NULL
+);
