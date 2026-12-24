@@ -1,8 +1,9 @@
 import unittest
 from dataclasses import replace
 
-from models import Course, PlanRow
-from plan_matcher import apply_answers, match
+from models import Course, Group, PlanRow
+from pdf_reader import PDFPlan
+from plan_matcher import apply_answers, match, use_known_numbers
 from rules import GRADES
 
 
@@ -66,6 +67,25 @@ class MatcherTests(unittest.TestCase):
         exact, = match([ROW], cat)
         self.assertEqual(exact.course, A)
         self.assertFalse(exact.questions)
+
+    def test_either_number_of_a_course_is_enough(self):
+        old = replace(ROW, code="99104")
+        plan = PDFPlan((old, replace(ROW, code="88888", name="تاريخ الفن")), 3.0, 6, (Group("إجبارية", 6, 6, ("99104", "88888")),),
+                       True, (("99104", A.code), ("88888", "77777")))
+        found = use_known_numbers(plan, CAT, set())
+        self.assertEqual([r.code for r in found.rows], [A.code, "88888"])  # neither number of the second is known
+        self.assertEqual(found.groups[0].codes, (A.code, "88888"))
+        self.assertEqual([m.questions for m in match(found.rows, CAT)], [(), ()])
+        self.assertEqual(use_known_numbers(plan, CAT, {"77777"}).rows[1].code, "77777")  # offered this term
+        printed = replace(plan, rows=(ROW,), equivalents=((A.code, "99104"),))
+        self.assertEqual(use_known_numbers(printed, CAT, {"99104"}).rows, (ROW,))  # the printed number is already right
+
+    def test_number_and_most_of_the_name_are_enough(self):
+        course = Course("40101", "مبادئ هندسة البرمجيات", 3, 2)
+        cat = {**CAT, course.code: course, "40102": Course("40102", "البرمجة الكينونية (2)", 3, 2)}
+        for code, name, asks in ((course.code, "اساسيات هندسة البرمجيات", False), (course.code, "هندسة الطرق", True),
+                                 ("40102", "البرمجة الكينونية (1)", True), (course.code, A.name, True)):
+            self.assertEqual(bool(match([PlanRow(code, name, 3, "B")], cat)[0].questions), asks, name)
 
     def test_no_question_when_nothing_is_unclear(self):
         maths = Course("30101", "الرياضيات المتقطعة", 3, 2)

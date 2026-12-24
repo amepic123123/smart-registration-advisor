@@ -108,6 +108,13 @@ class PlanTests(unittest.TestCase):
             self.assertEqual("بسلم الجامعة الهاشمية (" in page, university)
             self.assertEqual("accept_difference" in page, printed == 2.0)
 
+    def test_old_number_with_the_new_one_under_it(self):
+        url = self.draft(replace(PLAN, rows=(replace(ROW, code="999999999"),), equivalents=(("999999999", "TST101"),)))
+        self.assertNotIn("999999999", self.client.get(url).text)
+        self.assertEqual(self.post(url, action="confirm").location, url)
+        with self.app.app_context():
+            self.assertEqual(load_plan(get_db(), 1).rows, (ROW,))
+
     def test_question_cannot_be_skipped(self):
         url = self.draft(PDFPlan((replace(ROW, grade="س", unclear=("grade",)),), 3.0, 3))
         self.assertIn("answer-0-grade", self.client.get(url).text)

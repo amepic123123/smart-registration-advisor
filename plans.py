@@ -6,12 +6,13 @@ from tempfile import TemporaryDirectory
 
 from flask import Blueprint, abort, g, redirect, render_template, request, url_for
 
+from advice import _with_it_majors
 from app import get_db
 from auth import student_required, student_row
 from gpa import UNIVERSITY_POINTS, VALID_GRADES, scale_for, standing
 from ocr_reader import TableNotFound, read_image
 from pdf_reader import NoText, PDFPlan, _LIMIT, read_pdf
-from plan_matcher import apply_answers, match
+from plan_matcher import apply_answers, match, use_known_numbers
 from store import current_dataset, load_plan, save_plan
 
 plans = Blueprint("plans", __name__)
@@ -78,7 +79,10 @@ def upload():
         except (ValueError, OSError, subprocess.SubprocessError):
             error = "تعذّرت قراءة الملف. ارفع نسخة واضحة بصيغة PDF أو PNG أو JPEG."
         else:
-            key = save_plan(db, student, dataset[0], plan)
+            key, catalog, timetable = dataset
+            listed = {row.code for row in plan.rows}.union(*plan.equivalents)
+            plan = use_known_numbers(plan, _with_it_majors(catalog, listed), {s.course_code for s in timetable})
+            key = save_plan(db, student, key, plan)
             return redirect(url_for("plans.review", plan_id=key))
     return render_template("plan.html", available=bool(dataset), latest=latest, error=error), 400 if error else 200
 
