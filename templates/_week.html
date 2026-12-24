@@ -14,7 +14,8 @@
   <div class="hour" style="grid-row: {{ (hour * 60 - first) // 15 + 2 }}">{{ hour }}:00</div>
   {% endfor %}
   {% for l in lectures %}
-  <div class="lecture" data-id="{{ l.id }}" style="grid-column: {{ l.day + 2 }}; grid-row: {{ (l.start - first) // 15 + 2 }} / {{ (l.end - first + 14) // 15 + 2 }}">{{ l.name }}<time>{{ l.start // 60 }}:{{ "%02d" % (l.start % 60) }}</time></div>
+  <div class="lecture" data-id="{{ l.id }}" style="grid-column: {{ l.day + 2 }}; grid-row: {{ (l.start - first) // 15 + 2 }} / {{ (l.end - first + 14) // 15 + 2 }}">{{ "★ " if l.online }}{{ l.name }}<time>{{ l.start // 60 }}:{{ "%02d" % (l.start % 60) }}</time></div>
   {% endfor %}
 </div>
+{% if lectures | selectattr("online") | list %}<p>★ محاضرة عن بعد: لا تداوم في الجامعة لها، لكن وقتها محجوز.</p>{% endif %}
 {% endmacro %}

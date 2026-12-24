@@ -4,9 +4,9 @@ import unittest
 from dataclasses import replace
 from itertools import product
 
-from models import Course, Meeting, Request, Section, Standing, Wish
+from models import Course, Meeting, Request, Section, Standing, Wish, online_days
 from rules import check
-from solver import _breaks, build, find_courses
+from solver import _breaks, build, find_courses, section_times
 
 DAYS = ("sunday", "monday", "tuesday", "wednesday", "thursday")
 
@@ -39,6 +39,23 @@ class SolverTest(unittest.TestCase):
 
     def meetings(self, result):
         return [m for schedule in result.schedules for s in schedule.sections for m in s.meetings]
+
+    def test_blended_course_leaves_its_online_day_off_campus(self):
+        room = "مبنى تجريبي 101 / على منصة(مايكروسوفت teams)"
+        blended, monday = replace(section("T1", "1", (0, 2, 4), 8), room=room), replace(section("T1", "1", (1, 3), 8), room=room)
+        self.assertEqual(online_days(blended), {"thursday"})
+        self.assertEqual(online_days(monday), {"wednesday"})
+        self.assertEqual(online_days(replace(blended, room="مبنى تجريبي 101")), set())
+        self.assertEqual(online_days(replace(blended, room="المادة تدرس وجاهي في مبنى تجريبي")), set())
+        self.assertEqual(online_days(replace(blended, room="المادة تدرس عن بعد / على منصة")), {"sunday", "tuesday", "thursday"})
+        for kind, day, breaks in (("off_campus", "thursday", False), ("off_campus", "tuesday", True), ("day_off", "thursday", True)):
+            self.assertEqual(_breaks(blended, Wish(kind, day), CATALOG), breaks)
+        self.assertTrue(_breaks(replace(blended, room=""), Wish("off_campus", "thursday"), CATALOG))
+        self.assertIn("الخميس ★", section_times(blended)[0])
+        last_term, wish = replace(NEW, hours_to_graduate=3), Wish("off_campus", "thursday")
+        self.assertTrue(build(Request(3, (wish,)), last_term, CATALOG, (blended,)).schedules)
+        self.assertFalse(build(Request(3, (Wish("day_off", "thursday"),)), last_term, CATALOG, (blended,)).schedules)
+        self.assertIn("عن بعد", build(Request(3, (), (Wish("day_off", "thursday"),)), last_term, CATALOG, (blended,)).schedules[0].notes[0])
 
     def test_training_with_one_other_course(self):
         catalog = {**CATALOG, "T9": replace(CATALOG["T9"], min_completed_hours=0, max_others=1)}

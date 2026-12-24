@@ -13,7 +13,7 @@ _SOFT = re.compile(r"\b(?:اذا (?:بتقدر|تقدر|امكن|ممكن)|لو 
                    r"if (?:you can|possible)|preferably|i(?:'d)? prefer)\b")
 _NEG = re.compile(r"\b(?:nothing|none|nobody|no|not|never|don'?t|can'?t|cannot|won'?t|hate|dislike|"
                   r"without|avoid|exclude|skip|remove|drop|بلا|بدون|مش|مو|بديش|بكره|"
-                  r"ما ?(?:بديش?|عندي|في|بقدر|بحب)|ولا|لا|استبعد|تجنب|ممنوع)\b")
+                  r"ما ?(?:بديش?|عندي|في|بقدر|بحب|رح|[اب]?داوم)|ولا|لا|استبعد|تجنب|ممنوع)\b")
 _ACCEPT = re.compile(r"\b(?:(?:مش|مو|ما ?عندي|ما ?في) مشكله|عادي|ما ?بمانع|"
                      r"no problem|don'?t mind|do not mind|(?:fine|okay|ok) with)\b")
 _POS = re.compile(r"\b(?:want|need|prefer|start|finish|end|schedule|begin|can only come|"
@@ -79,7 +79,11 @@ def _wishes(clause):
         return []
     if days:
         free = re.search(r"\b(?:free|off|فاضي(?:ه|ات)?|فارغ(?:ه|ات)?|عطله|اجازه|اوف|راحه|فضي)\b", clause)
-        return days if bool(free) != negative else []
+        online = re.search(r"\b(?:عن بعد|اونلاين|online|remote|from home)\b", clause)
+        campus = re.search(r"\b(?:ال)?(?:[ابني]?داوم|دوام|مداوم|(?:عال|لل|بال|ل|ب)?جامعه|campus|university|uni)\b", clause)
+        if not free and (online and not negative or campus and negative and not online):
+            return [Wish("off_campus", d.value) for d in days]
+        return days if bool(free) != negative and not online else []
     if codes:
         if any(c.isdigit() for c in codes) and not re.search(
                 r"\b(?:course|include|exclude|add|drop|ماده|مساق|سجل|اسجل|استبعد)\b", clause):
