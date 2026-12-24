@@ -66,6 +66,7 @@ def create_app(config=None):
     from admin_page import admin_bp
     from advisor_page import advisor
     from auth import auth
+    from condition_page import condition_bp
     from plans import plans
     from guide_page import guide_bp
 
@@ -83,6 +84,7 @@ def create_app(config=None):
     app.register_blueprint(auth, cli_group=None)
     app.register_blueprint(advice)
     app.register_blueprint(advisor)
+    app.register_blueprint(condition_bp)
     app.register_blueprint(guide_bp)
     app.register_blueprint(admin_bp)
     app.teardown_appcontext(close_db)

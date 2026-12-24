@@ -218,6 +218,12 @@ def parse_catalog(source) -> dict[str, Course]:
             _add_error(errors, f"السطر {line_no}: عدد المواد المسموحة مع المادة (max_others) غير صالح: {_short(others)!r}.")
             row_ok = False
 
+        year_raw = row.get("year", "")
+        year = _parse_int(year_raw)
+        if year_raw and (year is None or not 1 <= year <= 6):
+            _add_error(errors, f"السطر {line_no}: السنة الدراسية (year) يجب أن تكون بين 1 و6: {_short(year_raw)!r}.")
+            row_ok = False
+
         requirement = row.get("requirement") or row.get("category") or None
 
         if row_ok:
@@ -232,6 +238,7 @@ def parse_catalog(source) -> dict[str, Course]:
                 requirement=requirement,
                 max_others=max_others,
                 plan_only=row.get("plan_only", "").casefold() == "yes",
+                year=year,
             )
 
     if errors:

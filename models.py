@@ -17,6 +17,7 @@ class Course:
     requirement: str | None = None  # plan group such as electives, when the file gives one
     max_others: int | None = None  # field training is taken with at most this many other courses
     plan_only: bool = False  # another major's course: only for students whose plan lists it
+    year: int | None = None  # advisory year (1 to 4) when the catalog file gives one
 
 
 @dataclass(frozen=True)

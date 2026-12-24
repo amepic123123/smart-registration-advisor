@@ -38,7 +38,7 @@ def current_dataset(db, dataset_id=None):
         return None
     key, courses, sections = row
     sections = [{"name": "", "hours": None, **s} for s in json.loads(sections)]  # older uploads lack both
-    courses = _decode(tuple[Course, ...], [{"max_others": None, "plan_only": False, **c} for c in json.loads(courses)])
+    courses = _decode(tuple[Course, ...], [{"max_others": None, "plan_only": False, "year": None, **c} for c in json.loads(courses)])
     catalog = {c.code: c for c in courses}
     if len(catalog) != len(courses):
         raise ValueError("رقم مادة مكرر.")
