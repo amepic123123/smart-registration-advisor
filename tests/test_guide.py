@@ -243,8 +243,10 @@ class GuideTests(unittest.TestCase):
         for query, expected_article in (
             ("Can I register if I have not passed the prerequisite?", 6),
             ("I did not pass the prerequisite", 6),
+            ("Can I withdraw if I am not passing?", 13),
             ("هل استطيع تسجيل مادة غير موجودة في الجدول الدراسي؟", 8),
             ("مادة غير موجودة في الجدول", 8),
+            ("المادة غير متوفرة هذا الفصل", 8),
         ):
             with self.subTest(query=query):
                 ans = self.guide.answer(query)

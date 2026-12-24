@@ -16,7 +16,7 @@ _TOKEN_RE = re.compile(r"[a-z][+-]|[0-9]+(?:\.[0-9]+)?|[a-z0-9]+|[\u0621-\u064a]
 _CLAUSE_SPLIT_RE = re.compile(r"(?<!\d)\.(?!\d)|[,،;؛!?؟:\n]+")
 _NEGATORS = frozenset({"غير", "not"})
 _HARD_BREAKS = frozenset({"هو", "هي", "هم", "هن", "و", "او", "اذا", "الا", "is", "are", "was", "were", "and", "or", "but", "if"})
-_SOFT_BREAKS = frozenset({"في", "من", "الي", "علي", "خلال", "عندما", "حيث", "in", "on", "for", "at", "with", "when", "where"})
+_SOFT_BREAKS = frozenset({"في", "من", "الي", "علي", "خلال", "عندما", "حيث", "هذا", "هذه", "in", "on", "for", "at", "with", "when", "where", "this", "that"})
 _GRADE_CONTEXT_RE = re.compile(r"\b(?:تقدير|علامه|علامات|اشاره|رمز|grade|grades|mark)\b")
 _NUMERIC_RE = re.compile(r"^[0-9]+(?:\.[0-9]+)?$")
 
@@ -41,7 +41,7 @@ _STOP_WORDS = frozenset({
     "اقدر", "بقدر", "تقدر", "بتقدر", "يقدر", "بيقدر", "نقدر", "بنقدر",
     "استطيع", "يستطيع", "تستطيع", "يحق", "يجوز", "يجب", "ينفع", "بصير", "يصير",
     # English stop words
-    "the", "a", "an", "is", "are", "was", "were", "be", "been", "being",
+    "the", "a", "an", "am", "is", "are", "was", "were", "be", "been", "being",
     "have", "has", "had", "do", "does", "did", "will", "would", "should",
     "could", "can", "may", "might", "must", "to", "of", "in", "for", "on",
     "at", "by", "with", "from", "about", "as", "into", "like", "through",
@@ -93,6 +93,7 @@ _CANONICAL = {
     "اعلي": "اعلي", "اقصي": "اعلي",
     "ادني": "ادني",
     "مطروحه": "مطروحه", "مطروح": "مطروحه", "طرح": "مطروحه",
+    "متوفر": "مطروحه", "متوفره": "مطروحه", "متاح": "مطروحه", "متاحه": "مطروحه",
     "مكتمله": "مكتمله", "مكتمل": "مكتمله", "اكمال": "مكتمله",
     "خصوصيه": "خصوصيه", "سريه": "خصوصيه", "حجب": "خصوصيه", "حذف": "حذف",
     "اضافه": "اضافه", "فتره": "فتره", "فترات": "فتره", "مبكر": "مبكر",
