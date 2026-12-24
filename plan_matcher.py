@@ -112,7 +112,9 @@ def match(rows, catalog) -> tuple[Match, ...]:
             options = tuple(c.code for c in choices) + (() if by_code else (_OUTSIDE,))
             questions.append(Question(i, "course", prompt, options))
         fixed = course if common or len(choices) == 1 and by_code else None
-        questions.extend(q for q in _questions(i, row, fixed) if q.field != "course")
+        # A number and a name that both equal the same catalog course confirm each other, however blurred the photo.
+        settled = {"course", "code", "name"} if common else {"course"}
+        questions.extend(q for q in _questions(i, row, fixed) if q.field not in settled)
         if (not common and any(c.hours != row.hours for c in choices)
                 and not any(q.field == "hours" for q in questions)):
             questions.append(Question(i, "hours", "كم ساعة للمادة التي اخترتها؟"))

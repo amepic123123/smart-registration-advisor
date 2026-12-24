@@ -61,5 +61,15 @@ def create_app(config=None):
     return app
 
 
+def load_env(path=Path(__file__).with_name(".env")):
+    """Keys live in .env, which Git ignores. Only a real start reads it, so tests never reach a model."""
+    if path.exists():
+        for line in path.read_text().splitlines():
+            key, found, value = line.partition("=")
+            if found and not key.lstrip().startswith("#"):
+                os.environ.setdefault(key.strip(), value.strip())
+
+
 if __name__ == "__main__":
+    load_env()
     create_app().run()

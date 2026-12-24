@@ -13,6 +13,15 @@ ROW = PlanRow(A.code, A.name, 3, "B")
 
 
 class MatcherTests(unittest.TestCase):
+    def test_two_exact_clues_settle_a_blurred_name(self):
+        course = Course("TST1", "مادة تجريبية", 3, 2)
+        row = PlanRow("TST1", "مادة تجريبية", 3, "B", unclear=("name", "grade"))
+        found = match((row,), {"TST1": course})
+        self.assertEqual([q.field for q in found[0].questions], ["grade"])
+        self.assertEqual(apply_answers(found, {(0, "grade"): "B"})[0].unclear, ())
+        other = match((replace(row, name="مادة أخرى"),), {"TST1": course})
+        self.assertIn("name", [q.field for q in other[0].questions])
+
     def test_comparison_only_and_repeat_order(self):
         original = replace(ROW, code="٢٠١٠٤", name="مُقدّمه في الاحـصاء", grade="F")
         results = match([original, ROW], CAT)
@@ -64,9 +73,10 @@ class MatcherTests(unittest.TestCase):
         row = replace(ROW, hours=None, grade=None, unclear=("code", "name", "hours", "grade", "term"))
         matches = match([ROW, row], CAT)
         questions = matches[1].questions
-        self.assertEqual(tuple(q.field for q in questions), row.unclear)
+        # The number and the name both equal the catalog, so they need no question.
+        self.assertEqual(tuple(q.field for q in questions), ("hours", "grade", "term"))
         self.assertTrue(all(q.row_index == 1 for q in questions))
-        answers = {(1, "hours"): 3, (1, "name"): A.name, (1, "code"): A.code}
+        answers = {(1, "hours"): 3}
         partial = apply_answers(matches, answers)
         self.assertEqual(partial[1].unclear, ("grade", "term"))
         self.assertEqual(row.unclear, ("code", "name", "hours", "grade", "term"))

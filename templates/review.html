@@ -5,7 +5,8 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <section class="part">
     <h1>{{ 'خطتي الدراسية' if confirmed else 'مراجعة خطتي' }}</h1>
-    {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>{% endif %}
+    {% if confirmed %}<p data-rafeeq="happy">تم تأكيد خطتك.</p>
+    <p class="start"><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a> <a href="{{ url_for('advice.courses') }}">المواد المتاحة لي</a></p>{% endif %}
     <a href="{{ url_for('plans.upload') }}">رفع خطة أخرى</a>
     {% if error %}<p role="alert">{{ error }}</p>{% endif %}
   </section>
