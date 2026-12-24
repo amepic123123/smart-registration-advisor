@@ -1,8 +1,8 @@
 import unittest
 from dataclasses import replace
 
-from models import Course, Meeting, Section, Standing
-from rules import can_repeat, check, passed
+from models import Course, Group, Meeting, Section, Standing
+from rules import beyond_groups, can_repeat, check, finished_group, outside_major, passed
 
 
 def section(code, start=None, day="sunday", **extra):
@@ -111,6 +111,26 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(article(3), [3])
         self.assertEqual(article(7, gpa=3.5), [4])
         self.assertEqual(article(5, gpa=1.5), [5])
+
+    def test_parts_of_the_plan(self):
+        catalog = {"A": Course("A", "A", 3, 2, corequisites=("LAB",)), "LAB": Course("LAB", "LAB", 1, 2),
+                   "B": Course("B", "B", 3, 2), "C": Course("C", "C", 3, 2)}
+        def student(*groups, grades=None):
+            return Standing(grades or {}, groups=groups)
+        two_left = student(Group("x", 6, 4, ("A", "LAB", "B")))
+        self.assertFalse(beyond_groups(("A", "LAB"), two_left, catalog))  # the lab cannot be left out
+        self.assertTrue(beyond_groups(("A", "B"), two_left, catalog))
+        self.assertFalse(beyond_groups(("B", "C"), two_left, catalog))
+        both = student(Group("x", 3, 0, ("A", "B")), Group("y", 3, 0, ("B",)))
+        self.assertFalse(beyond_groups(("B",), both, catalog))
+        done = Group("x", 3, 3, ("A", "B"))
+        for grade, finished in ((None, True), ("W", True), ("F", False), ("D", False)):
+            standing = student(done, grades=grade and {"B": grade})
+            self.assertEqual(bool(finished_group("B", standing)), finished)
+            self.assertEqual(beyond_groups(("B",), standing, catalog), finished)
+        self.assertFalse(finished_group("B", student(done, Group("y", 3, 0, ("B",)))))
+        self.assertFalse(outside_major("A", Standing({})))
+        self.assertTrue(outside_major("A", Standing({}, major=frozenset("B"))))
 
     def test_unknown_grade_is_not_guessed(self):
         for grade in ("?", "D-", "A++", "", "c"):

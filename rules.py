@@ -99,15 +99,18 @@ def outside_major(code, standing):
 def finished_group(code, standing):
     """The finished part of the plan this untaken course belongs to, or None when it can still count."""
     groups = [g for g in standing.groups if code in g.codes]
-    if groups and code not in standing.grades and all(g.completed >= g.hours for g in groups):
+    if groups and standing.grades.get(code) in (None, "W", "I") and all(g.completed >= g.hours for g in groups):
         return groups[0]
 
 
-def beyond_group(codes, standing, catalog):
-    """Would one of these courses add hours the plan no longer needs from its part?"""
-    for group in standing.groups:
-        hours = [catalog[c].hours for c in codes if c in group.codes and not passed(standing.grades.get(c))]
-        if len(hours) > 1 and sum(hours) - min(hours) >= group.hours - group.completed:
+def beyond_groups(codes, standing, catalog):
+    """Does one of these courses add nothing to the plan, because the others already fill its parts?"""
+    for code in codes:
+        groups = [g for g in standing.groups if code in g.codes]
+        if (groups and standing.grades.get(code) in (None, "W", "I")  # a retake improves the average instead
+                and not any(code in catalog[c].corequisites for c in codes)  # a lab goes with its lecture
+                and all(g.completed + sum(catalog[c].hours for c in codes if c != code and c in g.codes
+                                          and not passed(standing.grades.get(c))) >= g.hours for g in groups)):
             return True
     return False
 

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import combinations, islice
 
 from models import DAYS, Schedule, WISH_TYPES, parse_time
-from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_group, check, corequisites, hard_courses, hour_limit, meetings_clash, outside_major,
+from rules import (MAX_HOURS, MIN_HOURS, OVERLOAD_HOURS, beyond_groups, check, corequisites, hard_courses, finished_group, hour_limit, meetings_clash, outside_major,
                    on_probation, passed)
 
 DEFAULT_HOURS = 15
@@ -125,15 +125,14 @@ class _Search:
                 return
             self.step()
             if missing == 0:
-                if required <= set(chosen):
+                if required <= set(chosen) and not beyond_groups(chosen, self.standing, self.catalog):
                     sample = [options[code][0] for code in chosen]
                     if not any(True for rule in (corequisites, hard_courses) for _ in rule(sections=sample, standing=self.standing, catalog=self.catalog)):
                         found.append(chosen)
                 return
             if missing < 0 or left[i] < missing:
                 return
-            if (not any(frozenset((codes[i], code)) in apart for code in chosen)
-                    and not beyond_group(chosen + (codes[i],), self.standing, self.catalog)):
+            if not any(frozenset((codes[i], code)) in apart for code in chosen):
                 grow(i + 1, chosen + (codes[i],), missing - self.catalog[codes[i]].hours)
             if codes[i] not in required:
                 grow(i + 1, chosen, missing)
@@ -235,7 +234,8 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
         alone = [v for v in check([section], standing, catalog, [section]) if v.rule in ("R1", "R5", "R6", "R7")]
         if alone:
             refused.setdefault(section.course_code, alone[0])
-        elif section.course_code not in standing.in_progress and (courses is None or section.course_code in courses):
+        elif (section.course_code not in standing.in_progress and not outside_major(section.course_code, standing)
+              and not finished_group(section.course_code, standing)) and (courses is None or section.course_code in courses):
             allowed.append(section)
 
     required, ignored = set(), []

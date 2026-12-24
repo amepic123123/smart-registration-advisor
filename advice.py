@@ -58,7 +58,7 @@ def _unknown(student):
     catalog, timetable, status = student
     return {s.course_code: s.name or s.course_code for s in timetable
             if s.course_code in (status.major or ()) and s.course_code not in catalog and s.course_code not in status.in_progress
-            and s.course_code not in status.grades and not finished_group(s.course_code, status)}
+            and status.grades.get(s.course_code) in (None, "W", "I") and not finished_group(s.course_code, status)}
 
 
 def _not_ready():
