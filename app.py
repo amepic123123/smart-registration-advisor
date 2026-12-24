@@ -1,0 +1,57 @@
+import os
+import secrets
+import sqlite3
+from pathlib import Path
+
+from flask import Flask, current_app, g, render_template
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(current_app.config["DATABASE"])
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys = ON")
+    return g.db
+
+
+def close_db(error=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+def _load_key(path):
+    try:
+        with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+            f.write(secrets.token_hex(32))
+    except FileExistsError:
+        pass
+    key = path.read_text().strip()
+    if not key:
+        raise RuntimeError("Empty instance secret key")
+    return key
+
+
+def create_app(config=None):
+    config = config or {}
+    app = Flask(__name__, instance_path=config.get("INSTANCE_PATH"))
+    instance = Path(app.instance_path)
+    instance.mkdir(mode=0o700, parents=True, exist_ok=True)
+    app.config.from_mapping(DATABASE=instance / "advisor.sqlite3", SECRET_KEY=os.getenv("SECRET_KEY"))
+    app.config.update(config)
+    if not app.secret_key:
+        app.secret_key = _load_key(instance / "secret_key")
+
+    app.teardown_appcontext(close_db)
+    with app.app_context(), app.open_resource("schema.sql", "r") as schema:
+        get_db().executescript(schema.read())
+
+    @app.get("/")
+    def home():
+        return render_template("home.html")
+
+    return app
+
+
+if __name__ == "__main__":
+    create_app().run()

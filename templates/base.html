@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}مرشد التسجيل الذكي{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header>
+    <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+      <rect width="32" height="32" rx="9" fill="currentColor"/>
+      <path d="M6 12 16 7l10 5-10 5zM10 16v5q6 5 12 0v-5M26 12v8" stroke="white" stroke-width="2" stroke-linejoin="round"/>
+    </svg>
+    مرشد التسجيل الذكي
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>
