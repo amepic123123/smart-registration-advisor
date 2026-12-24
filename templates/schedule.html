@@ -10,5 +10,6 @@
   {{ week(card.lectures) }}
   {% if card.notes %}<ul class="notes">{% for n in card.notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
   {{ course_table(card) }}
+  <p><a href="{{ url_for('advice.what_if') }}">ماذا لو رسبت في مادة أو أجّلتها؟</a></p>
 </section>
 {% endblock %}

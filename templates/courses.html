@@ -18,6 +18,7 @@
   {% if open_now %}
   <p>يمكنك تسجيل {{ open_now | length }} من مواد الجامعة هذا الفصل. اضغط رقم المادة في الدليل لترى نصها.</p>
   <p><a class="button" href="{{ url_for('advice.schedule') }}">ابنِ جدولي</a></p>
+  <p><a href="{{ url_for('advice.what_if') }}">ماذا لو رسبت في مادة أو أجّلتها؟</a></p>
   {{ rows(open_now) }}
   {% else %}<p role="alert">لا توجد مادة متاحة لك في جدول هذا الفصل. الأسباب في الأسفل.</p>{% endif %}
 </section>
