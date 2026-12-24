@@ -4,6 +4,13 @@ import sqlite3
 from pathlib import Path
 
 from flask import Flask, current_app, g, render_template
+from werkzeug.exceptions import HTTPException
+
+_PROBLEMS = {
+    400: ("انتهت صلاحية الصفحة", "لم نستطع قبول هذا الطلب. ارجع وافتح الصفحة من جديد، ثم حاول مرة أخرى."),
+    404: ("الصفحة غير موجودة", "الرابط غير صحيح، أو ليست لديك صلاحية لفتحه."),
+    409: ("تغيّرت البيانات", "تغيّرت خطتك أو بيانات الجامعة بعد فتح الصفحة. ارجع وابدأ الخطوة من جديد."),
+}
 
 
 def get_db():
@@ -57,6 +64,12 @@ def create_app(config=None):
     app.teardown_appcontext(close_db)
     with app.app_context(), app.open_resource("schema.sql", "r") as schema:
         get_db().executescript(schema.read())
+
+    @app.errorhandler(HTTPException)
+    def problem(error):
+        title, text = _PROBLEMS.get(error.code, ("حدث خطأ", "لم نتمكن من إكمال طلبك. ارجع وحاول مرة أخرى."))
+        return render_template("error.html", title=title, text=text), error.code, {
+            k: v for k, v in error.get_headers() if k == "Allow"}
 
     @app.get("/")
     def home():

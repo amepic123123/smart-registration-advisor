@@ -17,6 +17,11 @@ if (!document.body.classList.contains('home')) {
 }
 const bad = $('[role=alert]'), good = $('[data-rafeeq=happy]');
 if (bad || good) setTimeout(() => bad ? rafeeq.confused(short(bad)) : rafeeq.happy(short(good)), 700);
-document.addEventListener('submit', e => { if (!e.target.closest('nav')) rafeeq.think('لحظة...', 20000); });
-addEventListener('pageshow', e => { if (e.persisted) rafeeq.calm(); });
+let sent = 0;
+document.addEventListener('submit', e => {
+  if (Date.now() - sent < 8000) return e.preventDefault(); // a double tap must not send the form twice
+  sent = Date.now();
+  if (!e.target.closest('nav')) rafeeq.think('لحظة...', 20000);
+});
+addEventListener('pageshow', e => { sent = 0; if (e.persisted) rafeeq.calm(); });
 }
