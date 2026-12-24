@@ -1,13 +1,15 @@
-"""Admin-only page for uploading the course catalog and term timetable."""
+"""Admin-only pages for uploading the course catalog and term timetable, and looking through them."""
 
 from flask import Blueprint, render_template, request
 
 from app import get_db
 from auth import admin_required
-from importer import DataError, MAX_BYTES, parse_catalog, parse_timetable
+from importer import DataError, MAX_BYTES, file_kind, parse_catalog, parse_timetable
+from solver import section_times
 from store import current_dataset, save_dataset
 
 admin_bp = Blueprint("admin", __name__)
+KINDS = {"catalog": ("دليل المواد", parse_catalog), "timetable": ("الجدول الدراسي", parse_timetable)}
 
 
 def _current_dataset(db):
@@ -17,67 +19,55 @@ def _current_dataset(db):
         return None  # damaged data can still be replaced by a new upload
 
 
-def _read_upload(file_storage):
-    if not file_storage or not file_storage.filename:
-        return None
-    return file_storage.stream.read(MAX_BYTES + 1)
+def _read_files(uploads):
+    """Work out which file is which from its columns. Returns ({kind: data}, [(file name, errors)])."""
+    found, problems = {}, []
+    for upload in uploads:
+        try:
+            content = upload.stream.read(MAX_BYTES + 1)
+            kind = file_kind(content)
+            label, parse = KINDS[kind]
+            if kind in found:
+                raise DataError(f"هذا ملف ثانٍ من نوع {label}. ارفع ملفاً واحداً من كل نوع.")
+            found[kind] = None  # counted even when its rows turn out to be wrong
+            found[kind] = parse(content)
+        except DataError as err:
+            problems.append((upload.filename, err.errors))
+    return found, problems
 
 
 @admin_bp.route("/admin/upload", methods=["GET", "POST"])
 @admin_required
 def upload():
     db = get_db()
-    existing = _current_dataset(db)
-    old_catalog = existing[1] if existing and existing[1] else None
-    old_timetable = existing[2] if existing and existing[2] else None
-
-    errors = []
-    catalog_errors = []
-    timetable_errors = []
-    saved = False
+    _, catalog, timetable = _current_dataset(db) or (None, None, None)
+    problems, missing, read = [], None, []
 
     if request.method == "POST":
-        catalog_bytes = _read_upload(request.files.get("catalog"))
-        timetable_bytes = _read_upload(request.files.get("timetable"))
-
-        if catalog_bytes is None and timetable_bytes is None:
-            errors.append("يرجى اختيار ملف دليل المواد أو الجدول الدراسي قبل الرفع.")
+        uploads = [f for f in request.files.getlist("files") if f.filename]
+        found, problems = _read_files(uploads)
+        catalog, timetable = found.get("catalog") or catalog, found.get("timetable") or timetable
+        if not uploads:
+            missing = "اختر ملفاً واحداً على الأقل قبل الرفع."
+        elif not problems and not (catalog and timetable):
+            missing = f"وصل {KINDS[next(iter(found))][0]} فقط. في أول مرة ارفع الملفين معاً."
+        if problems or missing:
+            _, catalog, timetable = _current_dataset(db) or (None, None, None)
         else:
-            new_catalog = None
-            new_timetable = None
+            save_dataset(db, catalog, timetable)
+            read = [KINDS[kind][0] for kind in KINDS if kind in found]
 
-            if catalog_bytes is not None:
-                try:
-                    new_catalog = parse_catalog(catalog_bytes)
-                except DataError as err:
-                    catalog_errors = list(err.errors)
-            elif old_catalog is None:
-                errors.append("يجب رفع ملف دليل المواد مع الجدول الدراسي في أول مرة.")
+    summary = {"courses": len(catalog), "sections": len(timetable)} if catalog and timetable else None
+    return render_template("admin_upload.html", summary=summary, read=read, missing=missing, problems=problems)
 
-            if timetable_bytes is not None:
-                try:
-                    new_timetable = parse_timetable(timetable_bytes)
-                except DataError as err:
-                    timetable_errors = list(err.errors)
-            elif old_timetable is None:
-                errors.append("يجب رفع ملف الجدول الدراسي مع دليل المواد في أول مرة.")
 
-            if not (errors or catalog_errors or timetable_errors):
-                final_catalog = new_catalog if new_catalog is not None else old_catalog
-                final_timetable = new_timetable if new_timetable is not None else old_timetable
-                save_dataset(db, final_catalog, final_timetable)
-                old_catalog, old_timetable = final_catalog, final_timetable
-                saved = True
-
-    summary = None
-    if old_catalog is not None and old_timetable is not None:
-        summary = {"courses": len(old_catalog), "sections": len(old_timetable)}
-
-    return render_template(
-        "admin_upload.html",
-        summary=summary,
-        saved=saved,
-        errors=errors,
-        catalog_errors=catalog_errors,
-        timetable_errors=timetable_errors,
-    )
+@admin_bp.get("/admin/courses")
+@admin_required
+def courses():
+    _, catalog, timetable = _current_dataset(get_db()) or (None, {}, ())
+    sections = {}
+    for s in timetable:
+        sections.setdefault(s.course_code, []).append(
+            {"number": s.number, "times": section_times(s), "room": s.room, "seats": s.seats})
+    return render_template("admin_courses.html", catalog=catalog, sections=sections,
+                           unknown=[code for code in sections if code not in catalog])

@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}مواد الجامعة{% endblock %}
+{% macro names(codes) %}{% for code in codes %}{{ catalog[code].name if code in catalog else code }}{{ "، " if not loop.last }}{% endfor %}{% endmacro %}
+{% block content %}
+<section class="part">
+  <h1>مواد الجامعة</h1>
+  {% if catalog %}
+  <p>{{ catalog | length }} مادة في دليل المواد. اضغط على شعب المادة لترى مواعيدها ومقاعدها.</p>
+  <table class="pairs">
+    <thead><tr><th scope="col">المادة</th><th scope="col">التفاصيل</th></tr></thead>
+    <tbody>
+      {% for c in catalog.values() %}
+      <tr><th scope="row"><b>{{ c.name }}</b><br>{{ c.code }}</th>
+        <td>الساعات: {{ c.hours }}<br>الصعوبة: {{ c.difficulty }} من 5
+          {% if c.prerequisites %}<br>يسبقها: {{ names(c.prerequisites) }}{% endif %}
+          {% if c.corequisites %}<br>معها: {{ names(c.corequisites) }}{% endif %}
+          {% if c.min_completed_hours %}<br>بعد إنهاء {{ c.min_completed_hours }} ساعة{% endif %}
+          {% if c.code in sections %}
+          <details><summary>الشعب ({{ sections[c.code] | length }})</summary>
+            <ul class="notes">{% for s in sections[c.code] %}
+              <li>شعبة {{ s.number }}: {{ s.times | join("، ") or "بلا موعد محدد" }}{% if s.room %}، {{ s.room }}{% endif %}{% if s.seats == 0 %}، ممتلئة{% elif s.seats is not none %}، المقاعد: {{ s.seats }}{% endif %}</li>
+            {% endfor %}</ul>
+          </details>
+          {% else %}<br>غير مطروحة هذا الفصل{% endif %}
+        </td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if unknown %}
+  <details><summary>أرقام في الجدول الدراسي ليست في دليل المواد ({{ unknown | length }})</summary>
+    <p>لا يقترحها المرشد على الطلبة، لأن الدليل لا يذكر ساعاتها ومتطلباتها.</p>
+    <p>{{ unknown | join("، ") }}</p>
+  </details>
+  {% endif %}
+  {% else %}
+  <p>لا توجد مواد بعد.</p>
+  <p><a class="button" href="{{ url_for('admin.upload') }}">ارفع ملفات الجامعة</a></p>
+  {% endif %}
+</section>
+{% endblock %}

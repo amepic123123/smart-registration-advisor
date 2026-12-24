@@ -133,6 +133,15 @@ def _split_list(value):
     return [part.strip() for part in _SPLIT.split(value) if part.strip()]
 
 
+def file_kind(source) -> str:
+    """"catalog" or "timetable", told apart by the column names and never by the file name."""
+    headers = set(_open_csv(source)[0])
+    timetable, catalog = len(headers & _TIMETABLE_ONLY), len(headers & _CATALOG_ONLY)
+    if not timetable and not catalog:
+        raise DataError("لم نعرف نوع الملف. دليل المواد فيه عمود difficulty، والجدول الدراسي فيه أعمدة section وdays وstart وend.")
+    return "timetable" if timetable > catalog else "catalog"
+
+
 def parse_catalog(source) -> dict[str, Course]:
     """Parse and validate a course catalog CSV (str or bytes) into {code: Course}."""
     headers, reader = _open_csv(source)
