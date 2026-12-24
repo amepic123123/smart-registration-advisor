@@ -170,12 +170,12 @@ class _Search:
                 options = self.options([*conditions, *kept])
                 must = required | {find_courses(w.value, self.catalog)[0] for w in kept if w.type == "include_course"}
                 for chosen in self.course_sets(options, hours, must):
-                    if chosen in seen:
+                    if frozenset(chosen) in seen:
                         continue
                     # shortcut: compares the first 500 timings of a course set, raise it if schedules look scattered
                     best = min(islice(self.timings(chosen, options), 500), key=_scatter, default=None)
                     if best:
-                        seen.add(chosen)
+                        seen.add(frozenset(chosen))
                         results.append((best, dropped))
                         if len(results) == count:
                             return
@@ -290,7 +290,7 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
         if broken:  # must never happen: refuse rather than show it
             raise AssertionError(broken[0].rule)
         sections = tuple(sorted(sections, key=lambda s: s.course_code))
-        notes = [f"لم يتحقق تفضيلك: {_describe(w)}." + _because(w, sections, catalog) for w in dropped]
+        notes = [f"لم يتحقق تفضيلك: {_describe(w)}." + _because(w, sections, catalog) for w in dropped if not _met(w, sections, catalog)]
         for s in sections:
             course = catalog[s.course_code]
             waiting = [c for c in course.prerequisites if c in standing.in_progress and not passed(standing.grades.get(c))]
@@ -302,6 +302,12 @@ def build(request, standing, catalog, timetable, courses=None, advisor_approved=
                 notes.append(f"{course.name}: موعدها غير محدد في الجدول الدراسي.")
         schedules.append(Schedule(sections, sum(catalog[s.course_code].hours for s in sections), tuple(notes)))
     return Result(tuple(schedules), tuple(reasons))
+
+
+def _met(wish, sections, catalog):
+    if wish.type == "include_course":
+        return any(s.course_code in find_courses(wish.value, catalog) for s in sections)
+    return not any(_breaks(s, wish, catalog) for s in sections)
 
 
 def _because(wish, sections, catalog):

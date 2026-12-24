@@ -86,6 +86,14 @@ class SolverTest(unittest.TestCase):
         self.assertEqual(codes(self.ask(Request(12), courses={"T1", "T2", "T4", "T5"})), {"T1", "T2", "T4", "T5"})
         self.assertNotIn("T9", codes(self.ask()))
 
+    def test_no_duplicates_and_no_false_missed_preference(self):
+        for code in CATALOG:
+            found = self.ask(Request(12, (), (Wish("include_course", code),))).schedules
+            self.assertEqual(len({s.sections for s in found}), len(found))
+            for schedule in found:
+                if any(s.course_code == code for s in schedule.sections):
+                    self.assertFalse(any("لم يتحقق" in note for note in schedule.notes))
+
     def test_other_times_when_only_one_set_of_courses_fits(self):
         result = self.ask(Request(12), courses={"T1", "T2", "T4", "T5"})
         self.assertEqual(len({s.sections for s in result.schedules}), 3)
