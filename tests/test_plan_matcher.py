@@ -1,0 +1,104 @@
+import unittest
+from dataclasses import replace
+
+from models import Course, PlanRow
+from plan_matcher import apply_answers, match
+from rules import GRADES
+
+
+A = Course("20104", "مقدمة في الإحصاء", 3, 2)
+B = Course("30901", "علم البيانات", 2, 2)
+CAT = {c.code: c for c in (A, B)}
+ROW = PlanRow(A.code, A.name, 3, "B")
+
+
+class MatcherTests(unittest.TestCase):
+    def test_comparison_only_and_repeat_order(self):
+        original = replace(ROW, code="٢٠١٠٤", name="مُقدّمه في الاحـصاء", grade="F")
+        results = match([original, ROW], CAT)
+        self.assertEqual([m.course for m in results], [A, A])
+        self.assertFalse(any(m.questions for m in results))
+        self.assertEqual(apply_answers(results, {}), (original, ROW))
+
+    def test_suggestions_require_confirmation(self):
+        for row in (replace(ROW, code="2O104"), replace(ROW, code="2104"), replace(ROW, code="2?0104"),
+                    replace(ROW, name="مقدمة في الإحصا")):
+            with self.subTest(row=row):
+                result, = match([row], CAT)
+                self.assertEqual(result.course, A)
+                self.assertEqual(result.row, row)
+                self.assertIn(A.code, result.questions[0].options)
+                self.assertEqual(apply_answers([result], {})[0].unclear, ("course",))
+                self.assertEqual(apply_answers([result], {(0, "course"): A.code}), (ROW,))
+
+    def test_conflict_never_picks_by_hours_alone(self):
+        result, = match([replace(ROW, name=B.name)], CAT)
+        self.assertIsNone(result.course)
+        self.assertCountEqual(result.questions[0].options, (A.code, B.code))
+        self.assertIn(B.name, result.questions[0].text)
+        self.assertRaises(ValueError, apply_answers, [result], {(0, "course"): "FAKE"})
+        self.assertRaises(ValueError, apply_answers, [result], {(0, "course"): B.code, (0, "hours"): 3})
+        corrected, = apply_answers([result], {(0, "course"): B.code, (0, "hours"): 2})
+        self.assertEqual(corrected, PlanRow(B.code, B.name, 2, "B"))
+
+    def test_same_name_different_codes(self):
+        other = replace(A, code="20105", hours=1)
+        cat = {**CAT, other.code: other}
+        result, = match([replace(ROW, code="2010")], cat)
+        self.assertEqual(result.course, A)
+        self.assertIn(other.code, result.questions[0].options)
+        corrected, = apply_answers([result], {(0, "course"): other.code, (0, "hours"): 1})
+        self.assertEqual(corrected, replace(ROW, code=other.code, hours=1))
+        exact, = match([ROW], cat)
+        self.assertEqual(exact.course, A)
+        self.assertFalse(exact.questions)
+
+    def test_outside_stays_outside(self):
+        outside = PlanRow("2O104", "مقدمة في الإحصا", 3, "P")
+        result, = match([outside], CAT)
+        self.assertIsNone(result.course)
+        self.assertEqual(len(result.questions[0].options), 1)
+        self.assertEqual(apply_answers([result], {(0, "course"): result.questions[0].options[0]}), (outside,))
+
+    def test_all_uncertainties_survive_partial_answers(self):
+        row = replace(ROW, hours=None, grade=None, unclear=("code", "name", "hours", "grade", "term"))
+        matches = match([ROW, row], CAT)
+        questions = matches[1].questions
+        self.assertEqual(tuple(q.field for q in questions), row.unclear)
+        self.assertTrue(all(q.row_index == 1 for q in questions))
+        answers = {(1, "hours"): 3, (1, "name"): A.name, (1, "code"): A.code}
+        partial = apply_answers(matches, answers)
+        self.assertEqual(partial[1].unclear, ("grade", "term"))
+        self.assertEqual(row.unclear, ("code", "name", "hours", "grade", "term"))
+        answers.update({(1, "grade"): "B", (1, "term"): questions[-1].options[0]})
+        self.assertEqual(apply_answers(matches, answers), (ROW, ROW))
+
+    def test_marks_and_bad_answers(self):
+        for mark in ("A+", "أ+", "?"):
+            matches = match([replace(ROW, grade=mark)], CAT)
+            q, = matches[0].questions
+            self.assertEqual(q.field, "grade")
+            self.assertTrue(set(GRADES) <= set(q.options))
+            self.assertRaises(ValueError, apply_answers, matches, {(0, "grade"): mark})
+            self.assertEqual(apply_answers(matches, {(0, "grade"): "B"}), (ROW,))
+        for mark in ("P", "W", "I", None):
+            self.assertFalse(match([replace(ROW, grade=mark)], CAT)[0].questions)
+        raw = replace(ROW, hours=1, unclear=("hours",))
+        for bad in (True, -1, 7, "3.5", ""):
+            self.assertRaises(ValueError, apply_answers, [raw], {(0, "hours"): bad})
+        self.assertRaises(ValueError, apply_answers, [ROW], {(1, "name"): "X"})
+        self.assertEqual(apply_answers([raw], {(0, "hours"): 3}), (ROW,))
+
+    def test_wrong_credit_count(self):
+        matches = match([replace(ROW, hours=1)], CAT)
+        self.assertEqual(matches[0].questions[0].field, "hours")
+        self.assertRaises(ValueError, apply_answers, matches, {(0, "hours"): 1})
+        self.assertEqual(apply_answers(matches, {(0, "hours"): "3"}), (ROW,))
+
+    def test_partial_answer_must_not_clear_identity_conflict(self):
+        matches = match([replace(ROW, name=B.name, grade="أ+")], CAT)
+        partial = apply_answers(matches, {(0, "grade"): "B"})
+        self.assertEqual(partial[0].unclear, ("course", "hours"))
+        retry = match(partial, CAT)
+        self.assertEqual([q.field for q in retry[0].questions], ["course", "hours"])
+        self.assertEqual(apply_answers(retry, {(0, "course"): A.code, (0, "hours"): 3}), (ROW,))
