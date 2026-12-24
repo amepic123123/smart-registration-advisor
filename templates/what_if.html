@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_parts.html" import reason %}
+{% block title %}ماذا لو؟{% endblock %}
+{% block content %}
+<form class="panel" method="post" action="{{ url_for('advice.what_if') }}">
+  <h1>ماذا لو؟</h1>
+  <p>اختر مادة لترى ما الذي يتغير في خطتك إذا رسبت فيها أو أجّلتها. هذه تجربة فقط، ولا نغيّر خطتك.</p>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>المادة <select name="course" required>
+    <option value="">اختر مادة</option>
+    {% for c in choices %}<option value="{{ c.code }}"{{ " selected" if course and c.code == course.code }}>{{ c.name }}{{ " (تدرسها الآن)" if c.code in studying }}</option>{% endfor %}
+  </select></label>
+  <label>ماذا يحدث؟ <select name="case">
+    <option value="fail"{{ " selected" if case != "postpone" }}>رسبت فيها</option>
+    <option value="postpone"{{ " selected" if case == "postpone" }}>أجّلتها</option>
+  </select></label>
+  <button class="button">أرني ما يتغير</button>
+</form>
+{% if course %}
+<section class="part">
+  <h2>{{ "إذا رسبت في" if case == "fail" else "إذا أجّلت" }} «{{ course.name }}»</h2>
+  {% if case == "fail" %}
+  <div class="why">{{ reason(gpa_text, 15) }}</div>
+  {% if after.on_probation %}<div class="why" role="alert">{{ reason("تكون تحت الإنذار الأكاديمي، وأقصى ما تسجله 12 ساعة معتمدة.", 5) }}</div>{% endif %}
+  <div class="why">{{ reason("عند إعادة المادة تحل العلامة الأخيرة محل السابقة في المعدل.", 12) }}</div>
+  {% else %}
+  <p>لا يتغير معدلك بسبب التأجيل.</p>
+  {% if course.code in studying %}<div class="why">{{ reason("تدرس هذه المادة الآن، فتأجيلها يعني الانسحاب منها.", 13) }}</div>{% endif %}
+  {% endif %}
+</section>
+<section class="part">
+  {% if delays %}
+  <h2>المواد التي تتأخر ({{ delays | length }})</h2>
+  {% for step, items in delays | groupby("step") %}
+  <h3>{{ "تتأجل معها" if step == 0 else "تنتظر حتى تنجح في المادة" if step == 1 else "تنتظر فصلًا إضافيًا بعد ذلك" if step == 2 else "تنتظر فصلين إضافيين بعد ذلك" if step == 3 else "تنتظر " ~ (step - 1) ~ " فصول إضافية بعد ذلك" }}</h3>
+  <table class="pairs">
+    <thead><tr><th scope="col">المادة</th><th scope="col">السبب</th></tr></thead>
+    <tbody>{% for d in items %}
+    <tr><th scope="row"><b>{{ d.course.name }}</b><br>{{ d.course.code }}، {{ d.course.hours }} ساعات</th><td>{{ reason(d.reason.text, d.reason.article) }}</td></tr>
+    {% endfor %}</tbody>
+  </table>
+  {% endfor %}
+  {% else %}<h2>لا تتأخر أي مادة أخرى</h2><p>لا توجد مادة متبقية في الدليل تعتمد عليها.</p>{% endif %}
+  {% if case == "postpone" and course.code not in studying %}
+  <form method="post" action="{{ url_for('advice.results') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="type" value="exclude_course"><input type="hidden" name="value" value="{{ course.code }}"><input type="hidden" name="kind" value="condition">
+    <button class="button">ابنِ جدولًا بدون هذه المادة</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

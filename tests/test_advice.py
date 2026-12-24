@@ -66,9 +66,9 @@ class AdviceTests(unittest.TestCase):
 
     def test_nothing_before_the_plan_is_confirmed(self):
         self.plan(confirmed=False)
-        for path in ("/courses", "/schedule"):
+        for path in ("/courses", "/schedule", "/what-if"):
             self.assertIn("ابدأ بخطتك", self.client.get(path).text)
-        for path in ("/schedule", "/schedule/results", "/schedules"):
+        for path in ("/schedule", "/schedule/results", "/schedules", "/what-if"):
             self.assertIn("ابدأ بخطتك", self.post(path, text=SARA, hours="12").text)
 
     def test_pages_are_for_the_student_only(self):
@@ -79,10 +79,24 @@ class AdviceTests(unittest.TestCase):
         self.assertEqual(self.client.get(saved.location).status_code, 404)
         self.assertNotIn("مادة منجزة", self.client.get("/courses").text)
         self.user(3)
-        for path in ("/courses", "/schedule", saved.location):
+        for path in ("/courses", "/schedule", "/what-if", saved.location):
             self.assertEqual(self.client.get(path).status_code, 404)
-        for path in ("/schedule", "/schedule/results", "/schedules"):
+        for path in ("/schedule", "/schedule/results", "/schedules", "/what-if"):
             self.assertEqual(self.post(path, text=SARA, hours="12").status_code, 404)
+
+    def test_what_if(self):
+        self.plan()
+        page = self.post("/what-if", course="TST7", case="fail").text
+        self.assertIn("يصبح معدلك 1.50 بدل 3.00", page)  # 3 hours of B and 3 of F
+        self.assertIn("الإنذار الأكاديمي", page)
+        self.assertIn("مادة متقدمة", page.split("المواد التي تتأخر (1)")[1])
+        page = self.post("/what-if", course="TST7", case="postpone").text
+        self.assertIn("لا يتغير معدلك", page)
+        self.assertIn('value="exclude_course"', page)
+        for course, case in (("TST8", "fail"), ("nothing", "fail"), ("TST7", "x")):  # TST8 is already passed
+            self.assertEqual(self.post("/what-if", course=course, case=case).status_code, 400)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT count(*) FROM plans").fetchone()[0], 1)
 
     def test_courses_have_a_reason_and_the_guide_text(self):
         self.plan()

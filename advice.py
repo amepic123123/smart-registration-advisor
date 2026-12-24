@@ -12,11 +12,12 @@ from auth import student_required, student_row
 from eligibility import decide
 from gpa import GRADUATION_HOURS, standing
 from guide import load_guide
-from models import DAYS, WISH_TYPES, request_from_json
+from models import DAYS, WISH_TYPES, PlanRow, request_from_json
 from request_parser import parse_plain
 from rules import can_repeat, on_probation, passed
 from solver import DAYS_AR, build, describe, find_courses
 from store import current_dataset, load_plan
+from what_if import delays
 
 advice = Blueprint("advice", __name__)
 MAX_TEXT, MAX_WISHES = 1000, 16
@@ -68,6 +69,31 @@ def courses():
         grade = status.grades.get(d.course.code)
         (open_now if d.allowed else finished if passed(grade) and not can_repeat(grade) else blocked).append(d)
     return render_template("courses.html", open_now=open_now, blocked=blocked, finished=finished)
+
+
+@advice.route("/what-if", methods=["GET", "POST"])
+@student_required
+def what_if():
+    student = _student()
+    if not student:
+        return _not_ready()
+    catalog, _, status = student
+    choices = sorted((c for c in catalog.values() if not passed(status.grades.get(c.code))),
+                     key=lambda c: c.code not in status.in_progress)
+    page = {"choices": choices, "studying": status.in_progress}
+    if request.method == "GET":
+        return render_template("what_if.html", **page)
+    course = next((c for c in choices if c.code == request.form.get("course")), None)
+    case = request.form.get("case")
+    if not course or case not in ("fail", "postpone"):
+        abort(400)
+    rows = load_plan(get_db(), g.user["id"]).rows
+    after = standing(rows + (PlanRow(course.code, course.name, course.hours, "F"),), catalog)
+    change = f"يصبح معدلك {after.gpa:.2f}" + (f" بدل {status.gpa:.2f}" if status.gpa is not None else "")
+    found = [replace(d, reason=replace(d.reason, text=_named(d.reason.text, catalog)))
+             for d in delays(course.code, case == "fail", status, catalog)]
+    return render_template("what_if.html", **page, course=course, case=case, after=after, delays=found,
+                           gpa_text=f"{change} إذا بقيت علاماتك الأخرى كما هي، لأن الرسوب يدخل في المعدل.")
 
 
 def _understand(text, catalog):
