@@ -287,8 +287,9 @@ class AdvisorReviewTests(unittest.TestCase):
         self.assertIn("reyad", created)
 
         # Colliding with a student username produces the exact same error as colliding with an advisor.
-        dup_adv = self.post("/admin/advisors", username="reyad", password="x").text
-        dup_student = self.post("/admin/advisors", username="student1", password="x").text
+        dup_adv = self.post("/admin/advisors", username="reyad", password="example-pass").text
+        dup_student = self.post("/admin/advisors", username="student1", password="example-pass").text
+        self.assertIn("8 إلى 200", self.post("/admin/advisors", username="new", password="x").text)
         self.assertEqual(dup_adv, dup_student)
         self.assertIn("تعذّر إنشاء الحساب", dup_student)
 

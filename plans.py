@@ -21,6 +21,8 @@ from tree_reader import (
     UNI_COMP_PREFIX,
     UNI_ELECTIVE_GROUP,
     UNI_ELEC_PREFIX,
+    labs_of,
+    names_lab,
     read_tree,
     university_courses,
 )
@@ -160,6 +162,24 @@ def _edited(matches, catalog):
     return apply_answers(checked, answers)
 
 
+def _box_answers(plan, catalog):
+    """Fill in the marked tree boxes we could not read with the course the student picked for each."""
+    rows, added = [], []
+    for i, row in enumerate(plan.rows):
+        choice = request.form.get(f"box-{i}", "")
+        if row.code or not choice:
+            rows.append(row)
+        elif choice != "none":
+            if choice not in catalog:
+                raise ValueError
+            course = catalog[choice]
+            for c in (course, *(labs_of(course, catalog) if names_lab(row.name) else ())):
+                added.append(replace(row, code=c.code, name=c.name, hours=c.hours, unclear=()))
+    picked = {row.code: row for row in added}  # a picked course replaces its own unmarked box
+    return tuple(r for r in rows if r.code not in picked or r.grade or r.in_progress) + tuple(
+        r for r in picked.values() if not any(o.code == r.code and (o.grade or o.in_progress) for o in rows))
+
+
 def _is_uni_extra(code):
     return code.startswith((UNI_COMP_PREFIX, UNI_ELEC_PREFIX))
 
@@ -258,7 +278,8 @@ def review(plan_id):
     record = student_row("plans", plan_id)
     plan = load_plan(db, student, plan_id, review=True)
     dataset_id, raw_catalog, _ = current_dataset(db, record["dataset_id"])
-    catalog = _with_it_majors(raw_catalog, {r.code for r in plan.rows}) if plan.is_tree else raw_catalog
+    picks = {value for key, value in request.form.items() if key.startswith("box-")}
+    catalog = _with_it_majors(raw_catalog, {r.code for r in plan.rows} | picks) if plan.is_tree else raw_catalog
     confirmed = bool(record["confirmed"])
     matches = match(plan.rows, catalog)
     totals, mismatch = _totals(plan, catalog)
@@ -272,6 +293,8 @@ def review(plan_id):
             abort(400)
         try:
             rows = _edited(matches, catalog)
+            if plan.is_tree:
+                rows = _box_answers(replace(plan, rows=rows), catalog)
             updated_plan = _apply_tree_inputs(plan, rows, catalog) if plan.is_tree else replace(plan, rows=rows)
         except ValueError:
             error = "راجع الإجابات وتأكد من توافق رقم المادة واسمها وساعاتها مع الدليل، وأن المعدل بين 0 و4."
@@ -295,13 +318,19 @@ def review(plan_id):
             if confirm and not error:
                 return redirect(url_for("plans.review", plan_id=plan_id))
     questions = [] if confirmed else [q for item in matches for q in item.questions]
+    boxes, box_choices = [], []
+    if plan.is_tree and not confirmed:
+        boxes = [(i, r) for i, r in enumerate(plan.rows) if not r.code]
+        questions = [q for q in questions if plan.rows[q.row_index].code]
+        marked = {r.code for r in plan.rows if r.grade or r.in_progress}
+        box_choices = sorted((c for c in {**_it_majors(), **raw_catalog}.values() if c.code not in marked), key=lambda c: c.name) if boxes else []
     outside = sum(1 for m in matches if not m.course and not m.questions and (m.row.grade or m.row.in_progress)
                   and not _is_uni_extra(m.row.code))
     uni_comp, uni_elec = university_courses(catalog) if plan.is_tree else ([], [])
     uni_codes = {c.code for c in (*uni_comp, *uni_elec)}
     comp_group = next((g for g in plan.groups if g.name == UNI_COMPULSORY_GROUP), None)
     elec_group = next((g for g in plan.groups if g.name == UNI_ELECTIVE_GROUP), None)
-    return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside,
+    return render_template("review.html", plan=plan, questions=questions, confirmed=confirmed, outside=outside, boxes=boxes, box_choices=box_choices,
                            asked={(q.row_index, q.field) for q in questions},
                            totals=totals, mismatch=mismatch,
                            studying=_studying(plan), most=OVERLOAD_HOURS,

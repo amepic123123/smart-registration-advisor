@@ -543,6 +543,9 @@ class Guide:
                 continue
             if len(specific_matched) == 1 and len(unmatched_words) >= 2:
                 continue
+            # Only "limit" matched, and the guide never uses the other word, as in "absence limit".
+            if {t.lstrip("!") for t in specific_matched} <= {"حد", "اعلي", "ادني"} and any(w.isascii() and len(w) > 1 and w not in self._vocab for w in unmatched_words):
+                continue
 
             score = 0.0
             for t, is_neg_match in matched:

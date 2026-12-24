@@ -8,10 +8,11 @@
   {% if created %}<p data-rafeeq="happy">تم إنشاء حساب المرشد الأكاديمي «{{ created }}».</p>{% endif %}
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>اسم المستخدم
-    <input name="username" autocomplete="off" dir="auto" required>
+    <input name="username" autocomplete="off" dir="auto" maxlength="50" required>
   </label>
   <label>كلمة المرور
-    <input type="password" name="password" autocomplete="new-password" required>
+    <input type="password" name="password" autocomplete="new-password" minlength="8" maxlength="200" aria-describedby="password-rule" required>
+    <small id="password-rule">8 أحرف على الأقل</small>
   </label>
   <button class="button">إضافة المرشد</button>
 </form>

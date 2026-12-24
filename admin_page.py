@@ -6,7 +6,7 @@ from flask import Blueprint, render_template, request
 from werkzeug.security import generate_password_hash
 
 from app import get_db
-from auth import admin_required
+from auth import admin_required, account_error
 from importer import DataError, MAX_BYTES, file_kind, parse_catalog, parse_timetable
 from solver import section_times
 from store import current_dataset, save_dataset
@@ -89,6 +89,8 @@ def advisors():
         password = request.form.get("password", "")
         if not (username and password.strip()):
             error = "يرجى تعبئة اسم المستخدم وكلمة المرور."
+        elif error := account_error(username, password):
+            pass
         else:
             try:
                 with db:
